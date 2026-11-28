@@ -1,0 +1,46 @@
+using E_Commerce_Full_Stack_main.Repositories;
+using E_Commerce_Full_Stack_main.Services;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Add services to the container.
+// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
+builder.Services.AddOpenApi();
+
+builder.Services.AddControllers();
+
+//JSON
+builder.Services.AddScoped<IUsuarioRepository, UsuarioJSONRepository>();
+builder.Services.AddScoped<ICategoriaRepository, CategoriaJSONRepository>();
+builder.Services.AddScoped<IProductoRepository, ProductoJSONRepository>();
+builder.Services.AddScoped<IDireccionRepository, DireccionJSONRepository>();
+builder.Services.AddScoped<ICarritoRepository, CarritoJSONRepository>();
+builder.Services.AddScoped<IPedidoRepository, PedidoJSONRepository>();
+
+builder.Services.AddScoped<IUsuarioService, UsuarioService>();
+builder.Services.AddScoped<ICategoriaService, CategoriaService>();
+builder.Services.AddScoped<IProductoService, ProductoService>();
+builder.Services.AddScoped<IDireccionService, DireccionService>();
+builder.Services.AddScoped<ICarritoService, CarritoService>();
+builder.Services.AddScoped<IPedidoService, PedidoService>();
+
+var app = builder.Build();
+
+// Configure the HTTP request pipeline.
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+    //Mapear el Swagger
+    app.UseSwaggerUI(options =>
+    {
+        options.SwaggerEndpoint("/openapi/v1.json", "API de E-Commerce V1");
+    });
+}
+
+app.UseHttpsRedirection();
+
+app.UseAuthorization();
+
+app.MapControllers();
+
+app.Run();
