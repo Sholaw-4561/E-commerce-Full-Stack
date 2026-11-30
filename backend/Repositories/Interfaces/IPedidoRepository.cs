@@ -9,5 +9,5 @@ public interface IPedidoRepository
     Task<Pedido?> ObtenerPorIdAsync(int id);
     Task<bool> ExisteFolioAsync(string folio);
     Task AgregarAsync(Pedido nuevo);
-    Task ActualizarEstadoAsync(int id, string nuevoEstado);
+    Task<int> CambiarEstadoSiAsync(int id, string estadoLeido, string nuevoEstado);
 }

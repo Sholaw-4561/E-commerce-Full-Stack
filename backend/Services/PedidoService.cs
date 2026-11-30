@@ -57,154 +57,165 @@ public class PedidoService : IPedidoService
 
     public async Task<PedidoRespuestaDto> CrearDesdeCarritoAsync(int usuarioId, int direccionId, string metodoPago)
     {
-        ValidarUsuario(usuarioId);
-        if (direccionId <= 0)
-        {
-            throw new ValidacionException("La dirección es obligatoria");
-        }
-        if (metodoPago is not ("Tarjeta" or "Transferencia" or "ContraEntrega"))
-        {
-            throw new ValidacionException("El método de pago no es válido");
-        }
-
-        var direccion = await _direccionRepository.ObtenerPorIdAsync(direccionId);
-        if (direccion is null || direccion.UsuarioId != usuarioId)
-        {
-            throw new NoEncontradoException("La dirección seleccionada no existe");
-        }
-
-        var carrito = await _carritoRepository.ObtenerPorUsuarioIdAsync(usuarioId);
-        if (carrito.Items.Count == 0)
-        {
-            throw new ValidacionException("El carrito está vacío");
-        }
-
-        var detallesPedido = new List<DetallePedido>();
-        var productos = new List<Producto>();
-        decimal subtotal = 0;
-
-        foreach (var item in carrito.Items)
-        {
-            var producto = await _productoRepository.ObtenerPorIdAsync(item.ProductoId, incluirInactivos: true);
-            if (producto is null)
-            {
-                throw new ValidacionException($"El producto con id {item.ProductoId} no existe");
-            }
-            if (!producto.Activo || producto.Stock < item.Cantidad)
-            {
-                throw new ValidacionException($"Stock insuficiente o producto inactivo: {producto.Nombre}");
-            }
-
-            decimal subtotalDetalle = producto.Precio * item.Cantidad;
-            subtotal += subtotalDetalle;
-            productos.Add(producto);
-            detallesPedido.Add(new DetallePedido
-            {
-                ProductoId = producto.Id,
-                Cantidad = item.Cantidad,
-                PrecioUnitario = producto.Precio,
-                Subtotal = subtotalDetalle
-            });
-        }
-
-        decimal costoEnvio = subtotal < 999m ? 99m : 0m;
-        var ahora = DateTime.UtcNow;
-        string folio = await CrearFolioDisponibleAsync(ahora);
-
-        var pedido = new Pedido
-        {
-            Folio = folio,
-            UsuarioId = usuarioId,
-            DireccionId = direccionId,
-            Fecha = ahora,
-            Subtotal = subtotal,
-            CostoEnvio = costoEnvio,
-            Total = subtotal + costoEnvio,
-            MetodoPago = metodoPago,
-            Estado = EstadosPedido.Pendiente,
-            Detalles = detallesPedido
-        };
-
-        await _pedidoRepository.AgregarAsync(pedido);
-        foreach (var producto in productos)
-        {
-            var cantidad = carrito.Items.Single(item => item.ProductoId == producto.Id).Cantidad;
-            producto.Stock -= cantidad;
-            await _productoRepository.ActualizarAsync(producto.Id, producto);
-        }
-
-        if (!await _carritoRepository.VaciarCarritoAsync(usuarioId))
-        {
-            throw new InvalidOperationException("No se pudo vaciar el carrito durante el checkout");
-        }
-
         for (int intento = 1; ; intento++)
         {
+            int pedidoId = 0;
             try
             {
-                await _unitOfWork.GuardarCambiosAsync();
-                break;
+                await _unitOfWork.EjecutarEnTransaccionAsync(async () =>
+                {
+                    ValidarUsuario(usuarioId);
+                    if (direccionId <= 0)
+                    {
+                        throw new ValidacionException("La dirección es obligatoria");
+                    }
+                    if (metodoPago is not ("Tarjeta" or "Transferencia" or "ContraEntrega"))
+                    {
+                        throw new ValidacionException("El método de pago no es válido");
+                    }
+
+                    var direccion = await _direccionRepository.ObtenerPorIdAsync(direccionId);
+                    if (direccion is null || direccion.UsuarioId != usuarioId)
+                    {
+                        throw new NoEncontradoException("La dirección seleccionada no existe");
+                    }
+
+                    var carrito = await _carritoRepository.ObtenerPorUsuarioIdAsync(usuarioId);
+                    if (carrito.Items.Count == 0)
+                    {
+                        throw new ValidacionException("El carrito está vacío");
+                    }
+
+                    var detallesPedido = new List<DetallePedido>();
+                    var productosParaDescontar = new List<(int ProductoId, int Cantidad, string Nombre)>();
+                    decimal subtotal = 0;
+
+                    foreach (var item in carrito.Items)
+                    {
+                        if (item.Cantidad <= 0)
+                        {
+                            throw new ValidacionException("La cantidad del carrito no es válida");
+                        }
+
+                        var producto = await _productoRepository.ObtenerPorIdAsync(
+                            item.ProductoId,
+                            incluirInactivos: true);
+                        if (producto is null)
+                        {
+                            throw new ValidacionException($"El producto con id {item.ProductoId} no existe");
+                        }
+
+                        decimal subtotalDetalle = producto.Precio * item.Cantidad;
+                        subtotal += subtotalDetalle;
+                        productosParaDescontar.Add((producto.Id, item.Cantidad, producto.Nombre));
+                        detallesPedido.Add(new DetallePedido
+                        {
+                            ProductoId = producto.Id,
+                            Cantidad = item.Cantidad,
+                            PrecioUnitario = producto.Precio,
+                            Subtotal = subtotalDetalle
+                        });
+                    }
+
+                    decimal costoEnvio = subtotal < 999m ? 99m : 0m;
+                    var ahora = DateTime.UtcNow;
+                    var pedido = new Pedido
+                    {
+                        Folio = await CrearFolioDisponibleAsync(ahora),
+                        UsuarioId = usuarioId,
+                        DireccionId = direccionId,
+                        Fecha = ahora,
+                        Subtotal = subtotal,
+                        CostoEnvio = costoEnvio,
+                        Total = subtotal + costoEnvio,
+                        MetodoPago = metodoPago,
+                        Estado = EstadosPedido.Pendiente,
+                        Detalles = detallesPedido
+                    };
+
+                    await _pedidoRepository.AgregarAsync(pedido);
+                    await _unitOfWork.GuardarCambiosAsync();
+
+                    foreach (var producto in productosParaDescontar)
+                    {
+                        int filasActualizadas = await _productoRepository.DescontarStockSiHayAsync(
+                            producto.ProductoId,
+                            producto.Cantidad);
+                        if (filasActualizadas == 0)
+                        {
+                            throw new ValidacionException(
+                                $"Stock insuficiente o producto inactivo: {producto.Nombre}");
+                        }
+                    }
+
+                    if (!await _carritoRepository.VaciarCarritoAsync(usuarioId))
+                    {
+                        throw new InvalidOperationException("No se pudo vaciar el carrito durante el checkout");
+                    }
+
+                    await _unitOfWork.GuardarCambiosAsync();
+                    pedidoId = pedido.Id;
+                });
+
+                var pedidoGuardado = await _pedidoRepository.ObtenerPorIdAsync(pedidoId)
+                    ?? throw new InvalidOperationException("No se encontró el pedido recién creado");
+                return Mapear(pedidoGuardado);
             }
             catch (DbUpdateException exception) when (intento < 3 && EsDuplicadoFolio(exception))
             {
-                pedido.Folio = await CrearFolioDisponibleAsync(ahora);
+                // El UnitOfWork revierte y limpia el seguimiento antes de reintentar el folio.
             }
         }
-
-        var pedidoGuardado = await _pedidoRepository.ObtenerPorIdAsync(pedido.Id)
-            ?? throw new InvalidOperationException("No se encontró el pedido recién creado");
-        return Mapear(pedidoGuardado);
     }
 
     public async Task<bool> CancelarPedidoAsync(int pedidoId, int usuarioId)
     {
-        var pedido = await _pedidoRepository.ObtenerPorIdAsync(pedidoId);
-        if (pedido is null || pedido.UsuarioId != usuarioId)
+        ValidarUsuario(usuarioId);
+        await _unitOfWork.EjecutarEnTransaccionAsync(async () =>
         {
-            throw new NoEncontradoException("El pedido no existe");
-        }
-        if (!pedido.Estado.Equals(EstadosPedido.Pendiente, StringComparison.OrdinalIgnoreCase))
-        {
-            throw new ConflictoException("Solo se pueden cancelar pedidos en estado Pendiente");
-        }
+            var pedido = await _pedidoRepository.ObtenerPorIdAsync(pedidoId);
+            if (pedido is null || pedido.UsuarioId != usuarioId)
+            {
+                throw new NoEncontradoException("El pedido no existe");
+            }
+            if (!pedido.Estado.Equals(EstadosPedido.Pendiente, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new ConflictoException("Solo se pueden cancelar pedidos en estado Pendiente");
+            }
 
-        await DevolverStockAsync(pedido);
-        await _pedidoRepository.ActualizarEstadoAsync(pedidoId, EstadosPedido.Cancelado);
-        await _unitOfWork.GuardarCambiosAsync();
+            await CambiarEstadoYDevolverStockAsync(pedido, EstadosPedido.Cancelado);
+        });
         return true;
     }
 
     public async Task<bool> ActualizarEstadoAsync(int pedidoId, string nuevoEstado)
     {
         string destino = ObtenerEstadoCanonico(nuevoEstado);
-        var pedido = await _pedidoRepository.ObtenerPorIdAsync(pedidoId);
-        if (pedido is null)
+        await _unitOfWork.EjecutarEnTransaccionAsync(async () =>
         {
-            throw new NoEncontradoException("El pedido no existe");
-        }
+            var pedido = await _pedidoRepository.ObtenerPorIdAsync(pedidoId);
+            if (pedido is null)
+            {
+                throw new NoEncontradoException("El pedido no existe");
+            }
 
-        var destinos = pedido.Estado switch
-        {
-            EstadosPedido.Pendiente => new[] { EstadosPedido.Pagado, EstadosPedido.Cancelado },
-            EstadosPedido.Pagado => new[] { EstadosPedido.Enviado, EstadosPedido.Cancelado },
-            EstadosPedido.Enviado => new[] { EstadosPedido.Entregado },
-            EstadosPedido.Entregado => Array.Empty<string>(),
-            EstadosPedido.Cancelado => Array.Empty<string>(),
-            _ => Array.Empty<string>()
-        };
+            var destinos = pedido.Estado switch
+            {
+                EstadosPedido.Pendiente => new[] { EstadosPedido.Pagado, EstadosPedido.Cancelado },
+                EstadosPedido.Pagado => new[] { EstadosPedido.Enviado, EstadosPedido.Cancelado },
+                EstadosPedido.Enviado => new[] { EstadosPedido.Entregado },
+                EstadosPedido.Entregado => Array.Empty<string>(),
+                EstadosPedido.Cancelado => Array.Empty<string>(),
+                _ => Array.Empty<string>()
+            };
 
-        if (!destinos.Contains(destino, StringComparer.OrdinalIgnoreCase))
-        {
-            throw new ConflictoException($"No se puede pasar de {pedido.Estado} a {destino}");
-        }
+            if (!destinos.Contains(destino, StringComparer.OrdinalIgnoreCase))
+            {
+                throw new ConflictoException($"No se puede pasar de {pedido.Estado} a {destino}");
+            }
 
-        if (destino == EstadosPedido.Cancelado)
-        {
-            await DevolverStockAsync(pedido);
-        }
-
-        await _pedidoRepository.ActualizarEstadoAsync(pedidoId, destino);
-        await _unitOfWork.GuardarCambiosAsync();
+            await CambiarEstadoYDevolverStockAsync(pedido, destino);
+        });
         return true;
     }
 
@@ -232,14 +243,29 @@ public class PedidoService : IPedidoService
         };
     }
 
-    private async Task DevolverStockAsync(Pedido pedido)
+    private async Task CambiarEstadoYDevolverStockAsync(Pedido pedido, string destino)
     {
-        foreach (var detalle in pedido.Detalles)
+        int filasActualizadas = await _pedidoRepository.CambiarEstadoSiAsync(
+            pedido.Id,
+            pedido.Estado,
+            destino);
+        if (filasActualizadas == 0)
         {
-            var producto = await _productoRepository.ObtenerPorIdAsync(detalle.ProductoId, incluirInactivos: true)
-                ?? throw new InvalidOperationException("No se encontró un producto asociado al pedido");
-            producto.Stock += detalle.Cantidad;
-            await _productoRepository.ActualizarAsync(producto.Id, producto);
+            throw new ConflictoException("El pedido cambió de estado, vuelve a intentarlo");
+        }
+
+        if (destino == EstadosPedido.Cancelado)
+        {
+            foreach (var detalle in pedido.Detalles)
+            {
+                int filasProducto = await _productoRepository.AumentarStockAsync(
+                    detalle.ProductoId,
+                    detalle.Cantidad);
+                if (filasProducto == 0)
+                {
+                    throw new InvalidOperationException("No se encontró un producto asociado al pedido");
+                }
+            }
         }
     }
 

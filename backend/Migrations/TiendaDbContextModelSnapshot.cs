@@ -97,8 +97,6 @@ namespace backend.Migrations
                         .IsUnique();
 
                     b.ToTable("DetallesCarrito", (string)null);
-
-                    b.HasAnnotation("Relational:JsonPropertyName", "detalles");
                 });
 
             modelBuilder.Entity("E_Commerce_Full_Stack_main.Models.DetallePedido", b =>
@@ -302,7 +300,10 @@ namespace backend.Migrations
 
                     b.HasIndex("CategoriaId");
 
-                    b.ToTable("Productos", (string)null);
+                    b.ToTable("Productos", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Productos_Stock_NoNegativo", "[Stock] >= 0");
+                        });
                 });
 
             modelBuilder.Entity("E_Commerce_Full_Stack_main.Models.Usuario", b =>

@@ -82,6 +82,25 @@ public class ProductoRepository(TiendaDbContext context) : IProductoRepository
         return Task.CompletedTask;
     }
 
+    public Task<int> DescontarStockSiHayAsync(int id, int cantidad)
+    {
+        return context.Productos
+            .Where(producto =>
+                producto.Id == id &&
+                producto.Activo &&
+                producto.Stock >= cantidad)
+            .ExecuteUpdateAsync(actualizacion => actualizacion
+                .SetProperty(producto => producto.Stock, producto => producto.Stock - cantidad));
+    }
+
+    public Task<int> AumentarStockAsync(int id, int cantidad)
+    {
+        return context.Productos
+            .Where(producto => producto.Id == id)
+            .ExecuteUpdateAsync(actualizacion => actualizacion
+                .SetProperty(producto => producto.Stock, producto => producto.Stock + cantidad));
+    }
+
     public async Task<bool> EliminarAsync(int id)
     {
         var producto = await context.Productos.FirstOrDefaultAsync(item => item.Id == id);

@@ -51,11 +51,11 @@ public class PedidoRepository(TiendaDbContext context) : IPedidoRepository
         return Task.CompletedTask;
     }
 
-    public Task ActualizarEstadoAsync(int id, string nuevoEstado)
+    public Task<int> CambiarEstadoSiAsync(int id, string estadoLeido, string nuevoEstado)
     {
-        var pedido = new Pedido { Id = id, Estado = nuevoEstado };
-        context.Attach(pedido);
-        context.Entry(pedido).Property(item => item.Estado).IsModified = true;
-        return Task.CompletedTask;
+        return context.Pedidos
+            .Where(pedido => pedido.Id == id && pedido.Estado == estadoLeido)
+            .ExecuteUpdateAsync(actualizacion => actualizacion
+                .SetProperty(pedido => pedido.Estado, nuevoEstado));
     }
 }

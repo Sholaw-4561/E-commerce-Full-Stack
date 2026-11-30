@@ -12,5 +12,7 @@ public interface IProductoRepository
     Task<Producto?> ObtenerPorIdAsync(int id, bool incluirInactivos = false);
     Task AgregarAsync(Producto nuevo);
     Task ActualizarAsync(int id, Producto actualizado);
+    Task<int> DescontarStockSiHayAsync(int id, int cantidad);
+    Task<int> AumentarStockAsync(int id, int cantidad);
     Task<bool> EliminarAsync(int id);
 }
