@@ -13,6 +13,56 @@ public static class SeedAdministrador
         IConfiguration configuration,
         ILogger logger)
     {
+        await CrearUsuariosInicialesAsync(services, configuration, logger);
+        await CrearAdministradorAlternativoAsync(services, configuration, logger);
+    }
+
+    private static async Task CrearUsuariosInicialesAsync(
+        IServiceProvider services, IConfiguration configuration, ILogger logger)
+    {
+        var usuarios = new[]
+        {
+            (Nombre: "Moises", Email: "moises@tienda.local", Apellidos: "Admin", Rol: Roles.Administrador),
+            (Nombre: "Alvaro", Email: "alvaro@tienda.local", Apellidos: "Admin", Rol: Roles.Administrador),
+            (Nombre: "Andre", Email: "andre@tienda.local", Apellidos: "Admin", Rol: Roles.Administrador),
+            (Nombre: "Angel", Email: "angel@tienda.local", Apellidos: "Admin", Rol: Roles.Administrador),
+            (Nombre: "Jair", Email: "jair@tienda.local", Apellidos: "Demo", Rol: Roles.Cliente)
+        };
+        await using var scope = services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<TiendaDbContext>();
+        foreach (var usuario in usuarios)
+        {
+            var password = configuration[$"Seed:{usuario.Nombre}:Password"];
+            if (string.IsNullOrWhiteSpace(password))
+            {
+                logger.LogWarning("Seed: falta la contraseña de {Nombre}", usuario.Nombre);
+                continue;
+            }
+
+            // Una cuenta existente nunca se modifica, ni se cambia su contraseña.
+            if (await context.Usuarios.AnyAsync(existente => existente.Email == usuario.Email))
+            {
+                continue;
+            }
+
+            context.Usuarios.Add(new Usuario
+            {
+                Nombre = usuario.Nombre,
+                Apellidos = usuario.Apellidos,
+                Email = usuario.Email,
+                PasswordHash = PasswordHashService.CrearHash(password),
+                Telefono = "",
+                Rol = usuario.Rol,
+                FechaRegistro = DateTime.UtcNow,
+                Activo = true
+            });
+        }
+        await context.SaveChangesAsync();
+    }
+
+    private static async Task CrearAdministradorAlternativoAsync(
+        IServiceProvider services, IConfiguration configuration, ILogger logger)
+    {
         var email = configuration["AdminSeed:Email"];
         var password = configuration["AdminSeed:Password"];
         var sinEmail = string.IsNullOrWhiteSpace(email);

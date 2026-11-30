@@ -1,0 +1,122 @@
+{
+  "info": {
+    "name": "E-commerce",
+    "description": "Configura las variables vacías con datos de una base de pruebas. Login guarda el token en la colección. Las pruebas de error requieren preparar los IDs, credenciales y permisos indicados.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "" },
+    { "key": "token", "value": "" },
+    { "key": "email", "value": "" },
+    { "key": "password", "value": "" },
+    { "key": "categoriaId", "value": "" },
+    { "key": "productoId", "value": "" },
+    { "key": "direccionId", "value": "" },
+    { "key": "pedidoId", "value": "" },
+    { "key": "pedidoAjenoId", "value": "" }
+  ],
+  "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Login",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": { "mode": "raw", "raw": "{\"email\":\"{{email}}\",\"password\":\"{{password}}\"}" }
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Login 200 y token', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().token).to.be.a('string').and.not.empty; });",
+            "if (pm.response.code === 200) { pm.collectionVariables.set('token', pm.response.json().token); }"
+          ] } }]
+        },
+        {
+          "name": "Registro",
+          "request": {
+            "auth": { "type": "noauth" }, "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/auth/registro",
+            "body": { "mode": "raw", "raw": "{\"nombre\":\"Prueba\",\"apellidos\":\"Local\",\"email\":\"{{email}}\",\"telefono\":\"5551234567\",\"password\":\"{{password}}\"}" }
+          }
+        },
+        {
+          "name": "Correo duplicado",
+          "request": {
+            "description": "Usa el correo de un usuario existente.", "auth": { "type": "noauth" }, "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/auth/registro",
+            "body": { "mode": "raw", "raw": "{\"nombre\":\"Prueba\",\"apellidos\":\"Local\",\"email\":\"{{email}}\",\"telefono\":\"5551234567\",\"password\":\"{{password}}\"}" }
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Correo duplicado 409', () => pm.response.to.have.status(409));"] } }]
+        },
+        {
+          "name": "Perfil sin token",
+          "request": { "auth": { "type": "noauth" }, "method": "GET", "url": "{{baseUrl}}/api/auth/perfil" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Sin token 401', () => pm.response.to.have.status(401));"] } }]
+        }
+      ]
+    },
+    {
+      "name": "Categorías",
+      "item": [
+        { "name": "Listar", "request": { "method": "GET", "url": "{{baseUrl}}/api/categorias" } },
+        { "name": "Crear", "request": { "method": "POST", "url": "{{baseUrl}}/api/categorias", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"nombre\":\"Categoría de prueba\",\"descripcion\":null,\"activa\":true}" } } }
+      ]
+    },
+    {
+      "name": "Productos",
+      "item": [
+        { "name": "Listar", "request": { "method": "GET", "url": "{{baseUrl}}/api/productos" } },
+        { "name": "Crear", "request": { "method": "POST", "url": "{{baseUrl}}/api/productos", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"nombre\":\"Producto de prueba\",\"descripcion\":null,\"precio\":10,\"stock\":2,\"categoriaId\":{{categoriaId}},\"activo\":true}" } } }
+      ]
+    },
+    {
+      "name": "Direcciones",
+      "item": [
+        { "name": "Listar", "request": { "method": "GET", "url": "{{baseUrl}}/api/direcciones" } },
+        { "name": "Crear", "request": { "method": "POST", "url": "{{baseUrl}}/api/direcciones", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"calle\":\"Calle de prueba\",\"numeroExterior\":\"10\",\"colonia\":\"Centro\",\"ciudad\":\"CDMX\",\"estado\":\"CDMX\",\"codigoPostal\":\"01000\",\"predeterminada\":true}" } } }
+      ]
+    },
+    {
+      "name": "Carrito",
+      "item": [
+        { "name": "Consultar", "request": { "method": "GET", "url": "{{baseUrl}}/api/carrito" } },
+        { "name": "Agregar producto", "request": { "method": "POST", "url": "{{baseUrl}}/api/carrito/items", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"productoId\":{{productoId}},\"cantidad\":1}" } } }
+      ]
+    },
+    {
+      "name": "Pedidos",
+      "item": [
+        { "name": "Consultar", "request": { "method": "GET", "url": "{{baseUrl}}/api/pedidos" } },
+        { "name": "Checkout", "request": { "method": "POST", "url": "{{baseUrl}}/api/pedidos", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"direccionId\":{{direccionId}},\"metodoPago\":\"Tarjeta\"}" } } },
+        {
+          "name": "Stock insuficiente",
+          "request": { "description": "Agrega un producto al carrito y reduce su stock a cero como administrador antes de ejecutar.", "method": "POST", "url": "{{baseUrl}}/api/pedidos", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"direccionId\":{{direccionId}},\"metodoPago\":\"Tarjeta\"}" } },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Stock insuficiente 400', () => pm.response.to.have.status(400));"] } }]
+        },
+        { "name": "Cancelar", "request": { "method": "PUT", "url": "{{baseUrl}}/api/pedidos/{{pedidoId}}/cancelar" } },
+        {
+          "name": "Pedido ajeno",
+          "request": { "description": "Usa el token de otro cliente y el ID del pedido ajeno.", "method": "GET", "url": "{{baseUrl}}/api/pedidos/{{pedidoAjenoId}}" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Pedido ajeno 404', () => pm.response.to.have.status(404));"] } }]
+        }
+      ]
+    },
+    {
+      "name": "Admin",
+      "item": [
+        { "name": "Resumen", "request": { "method": "GET", "url": "{{baseUrl}}/api/admin/resumen" } },
+        { "name": "Pedidos", "request": { "method": "GET", "url": "{{baseUrl}}/api/admin/pedidos" } },
+        {
+          "name": "Cliente en ruta admin",
+          "request": { "description": "Usa un token de cliente.", "method": "GET", "url": "{{baseUrl}}/api/admin/resumen" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Cliente no autorizado 403', () => pm.response.to.have.status(403));"] } }]
+        }
+      ]
+    }
+  ]
+}

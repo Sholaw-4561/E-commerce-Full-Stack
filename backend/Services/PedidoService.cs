@@ -69,7 +69,7 @@ public class PedidoService : IPedidoService
                     {
                         throw new ValidacionException("La dirección es obligatoria");
                     }
-                    if (metodoPago is not ("Tarjeta" or "Transferencia" or "ContraEntrega"))
+                    if (metodoPago is not (MetodosPago.Tarjeta or MetodosPago.Transferencia or MetodosPago.ContraEntrega))
                     {
                         throw new ValidacionException("El método de pago no es válido");
                     }
@@ -104,6 +104,10 @@ public class PedidoService : IPedidoService
                         if (producto is null)
                         {
                             throw new ValidacionException($"El producto con id {item.ProductoId} no existe");
+                        }
+                        if (!producto.Categoria.Activa)
+                        {
+                            throw new ValidacionException($"La categoría del producto {producto.Nombre} está inactiva");
                         }
 
                         decimal subtotalDetalle = producto.Precio * item.Cantidad;
@@ -145,6 +149,11 @@ public class PedidoService : IPedidoService
                             producto.Cantidad);
                         if (filasActualizadas == 0)
                         {
+                            var actual = await _productoRepository.ObtenerPorIdAsync(producto.ProductoId, incluirInactivos: true);
+                            if (actual is not null && !actual.Categoria.Activa)
+                            {
+                                throw new ValidacionException($"La categoría del producto {producto.Nombre} está inactiva");
+                            }
                             throw new ValidacionException(
                                 $"Stock insuficiente o producto inactivo: {producto.Nombre}");
                         }

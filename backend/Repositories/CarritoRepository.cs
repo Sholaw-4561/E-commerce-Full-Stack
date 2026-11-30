@@ -12,6 +12,7 @@ public class CarritoRepository(TiendaDbContext context) : ICarritoRepository
             .AsNoTracking()
             .Include(item => item.Items)
             .ThenInclude(item => item.Producto)
+            .ThenInclude(producto => producto.Categoria)
             .FirstOrDefaultAsync(item => item.UsuarioId == usuarioId);
 
         return carrito ?? new Carrito
@@ -29,6 +30,7 @@ public class CarritoRepository(TiendaDbContext context) : ICarritoRepository
             .AsNoTracking()
             .Include(item => item.Items)
             .ThenInclude(item => item.Producto)
+            .ThenInclude(producto => producto.Categoria)
             .FirstOrDefaultAsync();
 
         return carrito ?? new Carrito

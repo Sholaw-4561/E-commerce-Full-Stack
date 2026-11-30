@@ -15,7 +15,7 @@ public class ProductoRepository(TiendaDbContext context) : IProductoRepository
 
         if (!incluirInactivos)
         {
-            consulta = consulta.Where(producto => producto.Activo);
+            consulta = consulta.Where(producto => producto.Activo && producto.Categoria.Activa);
         }
 
         if (categoriaId.HasValue)
@@ -51,7 +51,7 @@ public class ProductoRepository(TiendaDbContext context) : IProductoRepository
             .Where(producto => producto.Id == id);
         if (!incluirInactivos)
         {
-            consulta = consulta.Where(producto => producto.Activo);
+            consulta = consulta.Where(producto => producto.Activo && producto.Categoria.Activa);
         }
 
         return consulta.FirstOrDefaultAsync();
@@ -88,6 +88,7 @@ public class ProductoRepository(TiendaDbContext context) : IProductoRepository
             .Where(producto =>
                 producto.Id == id &&
                 producto.Activo &&
+                producto.Categoria.Activa &&
                 producto.Stock >= cantidad)
             .ExecuteUpdateAsync(actualizacion => actualizacion
                 .SetProperty(producto => producto.Stock, producto => producto.Stock - cantidad));

@@ -8,6 +8,14 @@ public sealed class BearerSecurityOperationFilter : IOperationFilter
 {
     public void Apply(OpenApiOperation operation, OperationFilterContext context)
     {
+        foreach (var parametro in operation.Parameters ?? [])
+        {
+            if (parametro.Name is "incluirInactivos" or "incluirInactivas")
+            {
+                parametro.Description = "Solo administradores pueden incluir registros inactivos; para otros usuarios se ignora.";
+            }
+        }
+
         var metadata = context.MethodInfo.GetCustomAttributes(inherit: true)
             .Concat(context.MethodInfo.DeclaringType?.GetCustomAttributes(inherit: true)
                 ?? Array.Empty<object>())

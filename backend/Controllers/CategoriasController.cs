@@ -22,14 +22,9 @@ public class CategoriasController : ControllerBase
     // GET: api/categorias?incluirInactivas=
     [HttpGet]
     [ProducesResponseType(typeof(List<CategoriaRespuestaDto>), 200)]
-    // TODO Fase 6: incluirInactivas solo podrá usarlo un Administrador.
     public async Task<IActionResult> ObtenerTodas([FromQuery] bool incluirInactivas = false)
     {
-        if (incluirInactivas && !User.IsInRole(Roles.Administrador))
-        {
-            return User.Identity?.IsAuthenticated == true ? Forbid() : Challenge();
-        }
-
+        incluirInactivas &= User.IsInRole(Roles.Administrador);
         return Ok(await _service.ObtenerTodasAsync(incluirInactivas));
     }
 
@@ -38,11 +33,7 @@ public class CategoriasController : ControllerBase
     [ProducesResponseType(404)]
     public async Task<IActionResult> ObtenerPorId(int id, [FromQuery] bool incluirInactivas = false)
     {
-        if (incluirInactivas && !User.IsInRole(Roles.Administrador))
-        {
-            return User.Identity?.IsAuthenticated == true ? Forbid() : Challenge();
-        }
-
+        incluirInactivas &= User.IsInRole(Roles.Administrador);
         var categoria = await _service.ObtenerPorIdAsync(id);
         if (categoria is null || (!incluirInactivas && !categoria.Activa))
         {

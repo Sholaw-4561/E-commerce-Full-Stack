@@ -22,17 +22,12 @@ public class ProductosController : ControllerBase
     // GET: api/productos?categoriaId=&buscar=&incluirInactivos=
     [HttpGet]
     [ProducesResponseType(typeof(List<ProductoRespuestaDto>), 200)]
-    // TODO Fase 6: incluirInactivos solo podrá usarlo un Administrador.
     public async Task<IActionResult> ObtenerTodos(
         [FromQuery] int? categoriaId = null,
         [FromQuery] string? buscar = null,
         [FromQuery] bool incluirInactivos = false)
     {
-        if (incluirInactivos && !User.IsInRole(Roles.Administrador))
-        {
-            return User.Identity?.IsAuthenticated == true ? Forbid() : Challenge();
-        }
-
+        incluirInactivos &= User.IsInRole(Roles.Administrador);
         return Ok(await _service.ObtenerTodosAsync(categoriaId, buscar, incluirInactivos));
     }
 
@@ -41,11 +36,7 @@ public class ProductosController : ControllerBase
     [ProducesResponseType(404)]
     public async Task<IActionResult> ObtenerPorId(int id, [FromQuery] bool incluirInactivos = false)
     {
-        if (incluirInactivos && !User.IsInRole(Roles.Administrador))
-        {
-            return User.Identity?.IsAuthenticated == true ? Forbid() : Challenge();
-        }
-
+        incluirInactivos &= User.IsInRole(Roles.Administrador);
         var producto = await _service.ObtenerPorIdAsync(id, incluirInactivos);
         if (producto == null)
         {

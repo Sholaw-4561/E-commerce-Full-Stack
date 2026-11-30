@@ -9,7 +9,7 @@ public class CategoriaDto
     public string Nombre { get; set; } = "";
 
     [StringLength(300, ErrorMessage = "La descripción no puede superar 300 caracteres")]
-    public string Descripcion { get; set; } = "";
+    public string? Descripcion { get; set; }
 
     public bool Activa { get; set; }
 }

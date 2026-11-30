@@ -11,7 +11,7 @@ public class ProductoDto
     public string Nombre { get; set; } = "";
 
     [StringLength(500, ErrorMessage = "La descripción no puede superar 500 caracteres")]
-    public string Descripcion { get; set; } = "";
+    public string? Descripcion { get; set; }
 
     [Range(typeof(decimal), "0.0001", "79228162514264337593543950335", ErrorMessage = "El precio debe ser mayor a 0")]
     public decimal Precio { get; set; }

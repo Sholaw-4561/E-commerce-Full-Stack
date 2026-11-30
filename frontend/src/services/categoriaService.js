@@ -28,7 +28,6 @@ export async function actualizarCategoria(id, categoria) {
 }
 
 export async function desactivarCategoria(id) {
-  // TODO: confirmar que DELETE desactiva lógicamente y no elimina físicamente la categoría.
   return api.delete(`/api/categorias/${encodeURIComponent(id)}`)
 }
 

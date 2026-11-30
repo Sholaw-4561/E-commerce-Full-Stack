@@ -63,6 +63,46 @@ El administrador inicial se crea solo cuando se configuran conjuntamente
 aplica migraciones automáticamente; la base de datos debe estar migrada antes
 de iniciar el backend.
 
+## Base de datos y usuarios iniciales
+
+Desde `backend`, configura `ConnectionStrings:DefaultConnection` mediante
+User Secrets, sin guardar la cadena en el repositorio, y aplica las migraciones:
+
+```powershell
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<cadena SQL Server>"
+dotnet tool restore
+dotnet ef database update
+```
+
+El seed crea, si falta el correo, cuatro administradores (`moises@tienda.local`,
+`alvaro@tienda.local`, `andre@tienda.local`, `angel@tienda.local`) y el cliente
+`jair@tienda.local`. Configura cada contraseña mediante User Secrets o las
+variables `Seed__Moises__Password`, `Seed__Alvaro__Password`,
+`Seed__Andre__Password`, `Seed__Angel__Password` y `Seed__Jair__Password`.
+Si falta una contraseña se omite esa cuenta; las cuentas existentes no se
+modifican. `AdminSeed:Email` y `AdminSeed:Password` siguen disponibles como
+alternativa compatible.
+
+En producción configura fuera de la imagen `ConnectionStrings__DefaultConnection`,
+`Jwt__SigningKey`, `Cors__AllowedOrigins__0` y las variables
+`Seed__*__Password` necesarias. Nunca incluyas sus valores en la imagen o el
+repositorio. El Dockerfile usa el directorio `backend` como contexto y permite
+configurar el puerto mediante `ASPNETCORE_URLS`:
+
+```powershell
+docker build -t tienda-backend .\backend
+```
+
+Las contraseñas `PruebaLocal-123` y similares de los scripts son ficticias y
+exclusivas para pruebas locales, no credenciales de despliegue.
+
+La suite `backend\pruebas\fase6.ps1` necesita PowerShell 7 y una API de desarrollo
+apuntando a una base aislada. Los casos administrativos se omiten si no se
+configuran `TEST_ADMIN_EMAIL` y `TEST_ADMIN_PASSWORD`; la suite crea datos que
+permanecen en esa base. Sin administrador, pasa `-ProductoPruebaId` con el ID
+de un producto activo con stock en la base aislada para probar el flujo de compra
+y el aislamiento de renglones y pedidos.
+
 Las herramientas `dotnet ef` usan una fábrica de diseño que carga la conexión
 SQL sin arrancar la API ni requerir configuración JWT. Para iniciar la API sí
 debe estar configurada la clave JWT.

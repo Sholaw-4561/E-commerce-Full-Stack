@@ -100,7 +100,7 @@ public class ProductoService : IProductoService
         return new Producto
         {
             Nombre = dto.Nombre,
-            Descripcion = dto.Descripcion,
+            Descripcion = dto.Descripcion ?? string.Empty,
             Precio = dto.Precio,
             Stock = dto.Stock,
             ImagenUrl = dto.ImagenUrl,

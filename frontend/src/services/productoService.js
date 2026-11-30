@@ -18,7 +18,6 @@ export async function obtenerProducto(id, { signal } = {}) {
 }
 
 export async function obtenerProductosAdmin({ signal } = {}) {
-  // TODO: confirmar con backend que admite incluirInactivos=true para el listado administrativo.
   const response = await api.getWithQuery(
     '/api/productos',
     { incluirInactivos: true },
@@ -39,7 +38,6 @@ export async function actualizarProducto(id, producto) {
 }
 
 export async function desactivarProducto(id) {
-  // TODO: confirmar que DELETE desactiva lógicamente y no elimina físicamente el producto.
   return api.delete(`/api/productos/${encodeURIComponent(id)}`)
 }
 

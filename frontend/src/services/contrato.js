@@ -9,7 +9,6 @@ function amount(value) {
 }
 
 export function adaptarLista(payload, property = 'items') {
-  // TODO: confirmar con backend si las colecciones se devuelven como array o bajo una propiedad.
   if (Array.isArray(payload)) return payload
   const object = asObject(payload)
   if (Array.isArray(object[property])) return object[property]
@@ -17,7 +16,6 @@ export function adaptarLista(payload, property = 'items') {
 }
 
 export function adaptarUsuario(payload) {
-  // TODO: confirmar con backend si auth responde el usuario directamente o envuelto en "usuario".
   const object = asObject(payload)
   const usuario = asObject(object.usuario ?? object.user ?? object)
   return {
@@ -33,13 +31,11 @@ export function adaptarUsuario(payload) {
 }
 
 export function adaptarProducto(payload) {
-  // TODO: confirmar con backend si el detalle de producto se envuelve en "producto".
   const object = asObject(payload)
   return asObject(object.producto ?? object)
 }
 
 export function adaptarProductoEntrada(producto) {
-  // TODO: confirmar con backend si fechaAlta es administrada por el servidor y no forma parte del DTO de escritura.
   return {
     nombre: producto.nombre,
     descripcion: producto.descripcion || null,
@@ -52,7 +48,6 @@ export function adaptarProductoEntrada(producto) {
 }
 
 export function adaptarCategoriaEntrada(categoria) {
-  // TODO: confirmar con backend si PUT de categoría requiere el DTO completo.
   return {
     nombre: categoria.nombre,
     descripcion: categoria.descripcion || null,
@@ -61,7 +56,6 @@ export function adaptarCategoriaEntrada(categoria) {
 }
 
 export function adaptarRespuestaAuth(payload) {
-  // TODO: confirmar con backend los nombres definitivos de token y usuario en login/registro.
   const object = asObject(payload)
   return {
     token: object.token ?? object.accessToken ?? null,
@@ -70,7 +64,6 @@ export function adaptarRespuestaAuth(payload) {
 }
 
 export function adaptarCarrito(payload) {
-  // TODO: confirmar con backend si el carrito viene directamente o bajo la propiedad "carrito".
   const object = asObject(payload)
   const carrito = asObject(object.carrito ?? object)
   if (!Array.isArray(carrito.items)) {
@@ -96,7 +89,6 @@ export function adaptarCarrito(payload) {
 }
 
 export function adaptarDireccion(payload) {
-  // TODO: confirmar con backend si una dirección se devuelve directamente o bajo "direccion".
   const object = asObject(payload)
   const direccion = asObject(object.direccion ?? object)
   if (direccion.id === null || direccion.id === undefined || direccion.id === '') {
@@ -117,7 +109,6 @@ export function adaptarDireccion(payload) {
 }
 
 export function adaptarDireccionEntrada(direccion) {
-  // TODO: confirmar con backend si PUT requiere todos estos campos y si predeterminada=true actualiza las demás direcciones del usuario.
   return {
     calle: direccion.calle,
     numeroExterior: direccion.numeroExterior,
@@ -132,7 +123,6 @@ export function adaptarDireccionEntrada(direccion) {
 }
 
 export function adaptarPedido(payload) {
-  // TODO: confirmar con backend si pedidos se devuelven directamente o bajo "pedido".
   const object = asObject(payload)
   const pedido = asObject(object.pedido ?? object)
   if (pedido.id === null || pedido.id === undefined || pedido.id === '') {
@@ -164,7 +154,6 @@ export function adaptarPedido(payload) {
 }
 
 export function adaptarPedidoAdmin(payload) {
-  // TODO: confirmar con backend si el cliente viene bajo "cliente", "usuario" u otra propiedad.
   const object = asObject(payload)
   const pedido = asObject(object.pedido ?? object)
   const cliente = asObject(pedido.cliente ?? pedido.usuario)
@@ -179,7 +168,6 @@ export function adaptarPedidoAdmin(payload) {
 }
 
 export function adaptarResumenAdmin(payload) {
-  // TODO: confirmar con backend la forma del resumen y de productosStockBajo.
   const object = asObject(payload)
   return {
     totalPedidos: object.totalPedidos,

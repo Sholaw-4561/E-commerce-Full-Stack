@@ -2,13 +2,14 @@ using Microsoft.AspNetCore.Mvc;
 using E_Commerce_Full_Stack_main.Dtos;
 using E_Commerce_Full_Stack_main.Services;
 using E_Commerce_Full_Stack_main.Exceptions;
+using E_Commerce_Full_Stack_main.Constantes;
 using Microsoft.AspNetCore.Authorization;
 
 namespace E_Commerce_Full_Stack_main.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize]
+[Authorize(Roles = Roles.Cliente)]
 public class CarritoController : ControllerBase
 {
     private readonly ICarritoService _service;

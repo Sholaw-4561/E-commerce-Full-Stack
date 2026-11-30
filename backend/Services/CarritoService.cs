@@ -47,6 +47,10 @@ public class CarritoService : ICarritoService
         {
             throw new NoEncontradoException("El producto no existe");
         }
+        if (!producto.Categoria.Activa)
+        {
+            throw new ValidacionException("La categoría del producto está inactiva");
+        }
         if (!producto.Activo || producto.Stock <= 0)
         {
             throw new ValidacionException("El producto no está disponible para compra");
@@ -81,6 +85,10 @@ public class CarritoService : ICarritoService
         }
 
         var producto = detalle.Producto;
+        if (!producto.Categoria.Activa)
+        {
+            throw new ValidacionException("La categoría del producto está inactiva");
+        }
         if (!producto.Activo || producto.Stock <= 0)
         {
             throw new ValidacionException("El producto no está disponible");

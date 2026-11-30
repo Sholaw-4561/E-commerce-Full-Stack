@@ -33,7 +33,7 @@ public class CategoriaService : ICategoriaService
         var categoria = new Categoria
         {
             Nombre = dto.Nombre,
-            Descripcion = dto.Descripcion,
+            Descripcion = dto.Descripcion ?? string.Empty,
             Activa = dto.Activa
         };
 
@@ -52,7 +52,7 @@ public class CategoriaService : ICategoriaService
         }
 
         categoria.Nombre = dto.Nombre;
-        categoria.Descripcion = dto.Descripcion;
+        categoria.Descripcion = dto.Descripcion ?? string.Empty;
         categoria.Activa = dto.Activa;
         Validar(categoria);
 
