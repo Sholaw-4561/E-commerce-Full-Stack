@@ -2,6 +2,8 @@ using E_Commerce_Full_Stack_main.Models;
 using E_Commerce_Full_Stack_main.Repositories;
 using E_Commerce_Full_Stack_main.Exceptions;
 using E_Commerce_Full_Stack_main.Constantes;
+using E_Commerce_Full_Stack_main.Dtos;
+using System.Security.Cryptography;
 
 namespace E_Commerce_Full_Stack_main.Services;
 
@@ -26,9 +28,10 @@ public class UsuarioService : IUsuarioService
             throw new ValidacionException("El telefono es obligatorio");
     }
 
-    public Usuario? ObtenerPorId(int id)
+    public UsuarioRespuestaDto? ObtenerPorId(int id)
     {
-        return _repository.ObtenerPorId(id);
+        var usuario = _repository.ObtenerPorId(id);
+        return usuario == null ? null : Mapear(usuario);
     }
 
     public Usuario? ObtenerPorEmail(string email)
@@ -36,8 +39,17 @@ public class UsuarioService : IUsuarioService
         return _repository.ObtenerPorEmail(email);
     }
 
-    public Usuario Registrar(Usuario nuevoUsuario)
+    public UsuarioRespuestaDto Registrar(RegistroUsuarioDto dto)
     {
+        var nuevoUsuario = new Usuario
+        {
+            Nombre = dto.Nombre,
+            Apellidos = dto.Apellidos,
+            Email = dto.Email.Trim().ToLowerInvariant(),
+            Telefono = dto.Telefono,
+            PasswordHash = CrearHashPassword(dto.Password),
+            Rol = Roles.Cliente
+        };
         nuevoUsuario.Email = nuevoUsuario.Email.Trim().ToLowerInvariant();
         ValidarDatosBasicos(nuevoUsuario);
 
@@ -54,12 +66,21 @@ public class UsuarioService : IUsuarioService
         nuevoUsuario.Activo = true;
         nuevoUsuario.FechaRegistro = DateTime.Now;
 
-        return _repository.Agregar(nuevoUsuario);
+        return Mapear(_repository.Agregar(nuevoUsuario));
     }
 
-    public bool ActualizarPerfil(int id, Usuario actualizado)
+    public bool ActualizarPerfil(int id, ActualizarPerfilDto dto)
     {
-        ValidarDatosBasicos(actualizado);
+        var actualizado = new Usuario
+        {
+            Nombre = dto.Nombre,
+            Apellidos = dto.Apellidos,
+            Telefono = dto.Telefono
+        };
+        if (string.IsNullOrWhiteSpace(actualizado.Nombre))
+            throw new ValidacionException("El nombre es obligatorio");
+        if (string.IsNullOrWhiteSpace(actualizado.Apellidos))
+            throw new ValidacionException("Los apellidos son obligatorios");
 
         var existente = _repository.ObtenerPorId(id);
         if (existente == null)
@@ -74,5 +95,26 @@ public class UsuarioService : IUsuarioService
         actualizado.PasswordHash = existente.PasswordHash;
 
         return _repository.Actualizar(id, actualizado);
+    }
+
+    private static UsuarioRespuestaDto Mapear(Usuario usuario)
+    {
+        return new UsuarioRespuestaDto
+        {
+            Id = usuario.Id,
+            Nombre = usuario.Nombre,
+            Apellidos = usuario.Apellidos,
+            Email = usuario.Email,
+            Telefono = usuario.Telefono,
+            Rol = usuario.Rol
+        };
+    }
+
+    private static string CrearHashPassword(string password)
+    {
+        const int iterations = 210_000;
+        var salt = RandomNumberGenerator.GetBytes(16);
+        var hash = Rfc2898DeriveBytes.Pbkdf2(password, salt, iterations, HashAlgorithmName.SHA256, 32);
+        return $"pbkdf2-sha256${iterations}${Convert.ToBase64String(salt)}${Convert.ToBase64String(hash)}";
     }
 }

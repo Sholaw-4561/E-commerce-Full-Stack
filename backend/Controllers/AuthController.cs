@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Mvc;
-using System.Security.Cryptography;
 using E_Commerce_Full_Stack_main.Dtos;
 using E_Commerce_Full_Stack_main.Models;
 using E_Commerce_Full_Stack_main.Services;
@@ -12,32 +11,11 @@ namespace E_Commerce_Full_Stack_main.Controllers;
 [Route("api/auth")]
 public class AuthController : ControllerBase
 {
-    private const int PasswordHashIterations = 210_000;
     private readonly IUsuarioService _usuarioService;
 
     public AuthController(IUsuarioService usuarioService)
     {
         _usuarioService = usuarioService;
-    }
-
-    private static string CrearHashPassword(string password)
-    {
-        var salt = RandomNumberGenerator.GetBytes(16);
-        var hash = Rfc2898DeriveBytes.Pbkdf2(password, salt, PasswordHashIterations, HashAlgorithmName.SHA256, 32);
-        return $"pbkdf2-sha256${PasswordHashIterations}${Convert.ToBase64String(salt)}${Convert.ToBase64String(hash)}";
-    }    private static UsuarioRespuestaDto MapearRespuesta(Usuario usuario)
-    {
-        return new UsuarioRespuestaDto
-        {
-            Id = usuario.Id,
-            Nombre = usuario.Nombre,
-            Apellidos = usuario.Apellidos,
-            Email = usuario.Email,
-            Telefono = usuario.Telefono,
-            Rol = usuario.Rol,
-            Activo = usuario.Activo,
-            FechaRegistro = usuario.FechaRegistro
-        };
     }
 
     // =========================================================================
@@ -55,19 +33,8 @@ public class AuthController : ControllerBase
     [ProducesResponseType(400)]
     public IActionResult Registrar([FromBody] RegistroUsuarioDto dto)
     {
-        var nuevoUsuario = new Usuario
-        {
-            Nombre = dto.Nombre,
-            Apellidos = dto.Apellidos,
-            Email = dto.Email.Trim().ToLowerInvariant(),
-            Telefono = dto.Telefono,
-            PasswordHash = CrearHashPassword(dto.Password),
-            Rol = Roles.Cliente
-        };
-
-        var creado = _usuarioService.Registrar(nuevoUsuario);
-        var respuesta = MapearRespuesta(creado);
-        return CreatedAtAction(nameof(ObtenerPerfil), new { usuarioId = creado.Id }, respuesta);
+        var creado = _usuarioService.Registrar(dto);
+        return CreatedAtAction(nameof(ObtenerPerfil), new { usuarioId = creado.Id }, creado);
     }
 
     // =========================================================================
@@ -91,7 +58,7 @@ public class AuthController : ControllerBase
             throw new NoEncontradoException("El usuario no existe");
         }
 
-        return Ok(MapearRespuesta(usuario));
+        return Ok(usuario);
     }
 
     // =========================================================================
@@ -109,20 +76,13 @@ public class AuthController : ControllerBase
     [ProducesResponseType(400)]
     public IActionResult ActualizarPerfil([FromQuery] int usuarioId, [FromBody] ActualizarPerfilDto dto)
     {
-        var actualizado = new Usuario
-        {
-            Nombre = dto.Nombre,
-            Apellidos = dto.Apellidos,
-            Telefono = dto.Telefono
-        };
-
-        if (!_usuarioService.ActualizarPerfil(usuarioId, actualizado))
+        if (!_usuarioService.ActualizarPerfil(usuarioId, dto))
         {
             throw new NoEncontradoException("El usuario no existe");
         }
 
         var usuarioGuardado = _usuarioService.ObtenerPorId(usuarioId);
-        return Ok(MapearRespuesta(usuarioGuardado!));
+        return Ok(usuarioGuardado);
     }
 
     // =========================================================================

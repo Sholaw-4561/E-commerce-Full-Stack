@@ -13,5 +13,5 @@ public class CrearPedidoDto
 public class CambiarEstadoPedidoDto
 {
     [Required(ErrorMessage = "El estado es obligatorio")]
-    public string NuevoEstado { get; set; } = "";
+    public string Estado { get; set; } = "";
 }

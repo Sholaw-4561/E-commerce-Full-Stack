@@ -19,7 +19,7 @@ public class CategoriasController : ControllerBase
 
     // GET: api/categorias?incluirInactivas=
     [HttpGet]
-    [ProducesResponseType(typeof(List<Categoria>), 200)]
+    [ProducesResponseType(typeof(List<CategoriaRespuestaDto>), 200)]
     // TODO Fase 6: incluirInactivas solo podrá usarlo un Administrador.
     public IActionResult ObtenerTodas([FromQuery] bool incluirInactivas = false)
     {
@@ -28,7 +28,7 @@ public class CategoriasController : ControllerBase
 
     // GET: api/categorias/5
     [HttpGet("{id:int}")]
-    [ProducesResponseType(typeof(Categoria), 200)]
+    [ProducesResponseType(typeof(CategoriaRespuestaDto), 200)]
     [ProducesResponseType(404)]
     public IActionResult ObtenerPorId(int id)
     {
@@ -42,38 +42,26 @@ public class CategoriasController : ControllerBase
 
     // POST: api/categorias
     [HttpPost]
-    [ProducesResponseType(typeof(Categoria), 201)]
+    [ProducesResponseType(typeof(CategoriaRespuestaDto), 201)]
     [ProducesResponseType(400)]
     public IActionResult Agregar([FromBody] CategoriaDto dto)
     {
-        var categoria = new Categoria
-        {
-            Nombre = dto.Nombre,
-            Descripcion = dto.Descripcion,
-            Activa = dto.Activa
-        };
-        var creada = _service.Agregar(categoria);
+        var creada = _service.Agregar(dto);
         return CreatedAtAction(nameof(ObtenerPorId), new { id = creada.Id }, creada);
     }
 
     // PUT: api/categorias/5
     [HttpPut("{id:int}")]
-    [ProducesResponseType(204)]
+    [ProducesResponseType(typeof(CategoriaRespuestaDto), 200)]
     [ProducesResponseType(404)]
     [ProducesResponseType(400)]
     public IActionResult Actualizar(int id, [FromBody] CategoriaDto dto)
     {
-        var categoria = new Categoria
-        {
-            Nombre = dto.Nombre,
-            Descripcion = dto.Descripcion,
-            Activa = dto.Activa
-        };
-        if (!_service.Actualizar(id, categoria))
+        if (!_service.Actualizar(id, dto))
         {
             throw new NoEncontradoException("La categoria no existe");
         }
-        return NoContent();
+        return Ok(_service.ObtenerPorId(id));
     }
 
     // DELETE: api/categorias/5

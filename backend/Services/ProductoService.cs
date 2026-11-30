@@ -1,6 +1,7 @@
 using E_Commerce_Full_Stack_main.Models;
 using E_Commerce_Full_Stack_main.Repositories;
 using E_Commerce_Full_Stack_main.Exceptions;
+using E_Commerce_Full_Stack_main.Dtos;
 
 namespace E_Commerce_Full_Stack_main.Services;
 
@@ -27,7 +28,7 @@ public class ProductoService : IProductoService
             throw new ValidacionException("La categoria es obligatoria");
     }
 
-    public List<Producto> ObtenerTodos(int? categoriaId = null, string? buscar = null, bool incluirInactivos = false)
+    public List<ProductoRespuestaDto> ObtenerTodos(int? categoriaId = null, string? buscar = null, bool incluirInactivos = false)
     {
         var productos = _repository.ObtenerTodos(categoriaId, buscar);
 
@@ -36,16 +37,27 @@ public class ProductoService : IProductoService
             productos = productos.Where(p => p.Activo).ToList();
         }
 
-        return productos;
+        return productos.Select(Mapear).ToList();
     }
 
-    public Producto? ObtenerPorId(int id)
+    public ProductoRespuestaDto? ObtenerPorId(int id)
     {
-        return _repository.ObtenerPorId(id);
+        var producto = _repository.ObtenerPorId(id);
+        return producto == null ? null : Mapear(producto);
     }
 
-    public Producto Agregar(Producto nuevoProducto)
+    public ProductoRespuestaDto Agregar(ProductoDto dto)
     {
+        var nuevoProducto = new Producto
+        {
+            Nombre = dto.Nombre,
+            Descripcion = dto.Descripcion,
+            Precio = dto.Precio,
+            Stock = dto.Stock,
+            ImagenUrl = dto.ImagenUrl ?? "",
+            CategoriaId = dto.CategoriaId,
+            Activo = dto.Activo
+        };
         Validar(nuevoProducto);
         var categoria = _categoriaRepository.ObtenerPorId(nuevoProducto.CategoriaId);
         if (categoria == null)
@@ -60,11 +72,21 @@ public class ProductoService : IProductoService
             nuevoProducto.FechaAlta = DateTime.Now;
         }
 
-        return _repository.Agregar(nuevoProducto);
+        return Mapear(_repository.Agregar(nuevoProducto));
     }
 
-    public bool Actualizar(int id, Producto actualizado)
+    public bool Actualizar(int id, ProductoDto dto)
     {
+        var actualizado = new Producto
+        {
+            Nombre = dto.Nombre,
+            Descripcion = dto.Descripcion,
+            Precio = dto.Precio,
+            Stock = dto.Stock,
+            ImagenUrl = dto.ImagenUrl ?? "",
+            CategoriaId = dto.CategoriaId,
+            Activo = dto.Activo
+        };
         Validar(actualizado);
         var categoria = _categoriaRepository.ObtenerPorId(actualizado.CategoriaId);
         if (categoria == null)
@@ -77,5 +99,23 @@ public class ProductoService : IProductoService
     public bool Eliminar(int id)
     {
         return _repository.Eliminar(id);
+    }
+
+    private ProductoRespuestaDto Mapear(Producto producto)
+    {
+        var categoria = _categoriaRepository.ObtenerPorId(producto.CategoriaId);
+        return new ProductoRespuestaDto
+        {
+            Id = producto.Id,
+            Nombre = producto.Nombre,
+            Descripcion = producto.Descripcion,
+            Precio = producto.Precio,
+            Stock = producto.Stock,
+            ImagenUrl = producto.ImagenUrl,
+            CategoriaId = producto.CategoriaId,
+            CategoriaNombre = categoria?.Nombre ?? "",
+            Activo = producto.Activo,
+            FechaAlta = producto.FechaAlta
+        };
     }
 }

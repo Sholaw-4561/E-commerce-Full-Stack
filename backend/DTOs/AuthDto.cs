@@ -43,6 +43,4 @@ public class UsuarioRespuestaDto
     public string Email { get; set; } = "";
     public string Telefono { get; set; } = "";
     public string Rol { get; set; } = "Cliente";
-    public bool Activo { get; set; }
-    public DateTime FechaRegistro { get; set; }
 }

@@ -2,6 +2,7 @@ using E_Commerce_Full_Stack_main.Models;
 using E_Commerce_Full_Stack_main.Repositories;
 using E_Commerce_Full_Stack_main.Exceptions;
 using E_Commerce_Full_Stack_main.Constantes;
+using E_Commerce_Full_Stack_main.Dtos;
 
 namespace E_Commerce_Full_Stack_main.Services;
 
@@ -11,43 +12,52 @@ public class PedidoService : IPedidoService
     private readonly ICarritoRepository _carritoRepository;
     private readonly IProductoRepository _productoRepository;
     private readonly IDireccionRepository _direccionRepository;
+    private readonly IUsuarioRepository _usuarioRepository;
 
     public PedidoService(
         IPedidoRepository pedidoRepository,
         ICarritoRepository carritoRepository,
         IProductoRepository productoRepository,
-        IDireccionRepository direccionRepository)
+        IDireccionRepository direccionRepository,
+        IUsuarioRepository usuarioRepository)
     {
         _pedidoRepository = pedidoRepository;
         _carritoRepository = carritoRepository;
         _productoRepository = productoRepository;
         _direccionRepository = direccionRepository;
+        _usuarioRepository = usuarioRepository;
     }
 
-    public List<Pedido> ObtenerTodos(string? estado = null)
+    public List<PedidoAdminRespuestaDto> ObtenerTodos(string? estado = null)
     {
-        return _pedidoRepository.ObtenerTodos(estado);
+        if (!string.IsNullOrWhiteSpace(estado))
+        {
+            var estadosValidos = new[] { EstadosPedido.Pendiente, EstadosPedido.Pagado, EstadosPedido.Enviado, EstadosPedido.Entregado, EstadosPedido.Cancelado };
+            if (!estadosValidos.Contains(estado, StringComparer.OrdinalIgnoreCase))
+                throw new ValidacionException("Estado de pedido no valido");
+        }
+        return _pedidoRepository.ObtenerTodos(estado).Select(p => MapearAdmin(p)).ToList();
     }
 
-    public List<Pedido> ObtenerPorUsuarioId(int usuarioId)
+    public List<PedidoRespuestaDto> ObtenerPorUsuarioId(int usuarioId)
     {
         if (usuarioId <= 0)
             throw new ValidacionException("El usuario es obligatorio");
 
-        return _pedidoRepository.ObtenerPorUsuarioId(usuarioId);
+        return _pedidoRepository.ObtenerPorUsuarioId(usuarioId).Select(Mapear).ToList();
     }
 
-    public Pedido? ObtenerPorId(int id, int? usuarioId = null)
+    public PedidoRespuestaDto? ObtenerPorId(int id, int? usuarioId = null)
     {
         var pedido = _pedidoRepository.ObtenerPorId(id);
         if (pedido == null)
             throw new NoEncontradoException("El pedido no existe");
         if (usuarioId.HasValue && pedido.UsuarioId != usuarioId.Value)
             throw new NoEncontradoException("El pedido no existe");
-        return pedido;
+        return Mapear(pedido);
     }
 
-    public Pedido CrearDesdeCarrito(int usuarioId, int direccionId, string metodoPago)
+    public PedidoRespuestaDto CrearDesdeCarrito(int usuarioId, int direccionId, string metodoPago)
     {
         if (usuarioId <= 0)
             throw new ValidacionException("El usuario es obligatorio");
@@ -124,7 +134,7 @@ public class PedidoService : IPedidoService
         }
         _carritoRepository.VaciarCarrito(usuarioId);
 
-        return pedidoCreado;
+        return Mapear(pedidoCreado);
     }
 
     public bool CancelarPedido(int pedidoId, int usuarioId)
@@ -172,7 +182,7 @@ public class PedidoService : IPedidoService
         return _pedidoRepository.ActualizarEstado(pedidoId, nuevoEstado);
     }
 
-    public (int TotalPedidos, decimal VentasTotales, List<Producto> ProductosStockBajo) ObtenerResumenAdmin()
+    public ResumenAdminRespuestaDto ObtenerResumenAdmin()
     {
         var pedidos = _pedidoRepository.ObtenerTodos();
         int totalPedidos = pedidos.Count;
@@ -188,7 +198,90 @@ public class PedidoService : IPedidoService
             .Where(p => p.Activo && p.Stock <= 5)
             .ToList();
 
-        return (totalPedidos, ventasTotales, productosStockBajo);
+        return new ResumenAdminRespuestaDto
+        {
+            TotalPedidos = totalPedidos,
+            VentasTotales = ventasTotales,
+            ProductosStockBajo = productosStockBajo.Select(p => new ProductoStockBajoRespuestaDto
+            {
+                Id = p.Id,
+                Nombre = p.Nombre,
+                Stock = p.Stock
+            }).ToList()
+        };
+    }
+
+    private PedidoRespuestaDto Mapear(Pedido pedido)
+    {
+        var direccion = _direccionRepository.ObtenerPorId(pedido.DireccionId);
+        var direccionDto = direccion == null
+            ? new PedidoDireccionRespuestaDto()
+            : new PedidoDireccionRespuestaDto
+            {
+                Calle = direccion.Calle,
+                NumeroExterior = direccion.NumeroExterior,
+                NumeroInterior = direccion.NumeroInterior,
+                Colonia = direccion.Colonia,
+                Ciudad = direccion.Ciudad,
+                Estado = direccion.Estado,
+                CodigoPostal = direccion.CodigoPostal,
+                Referencias = direccion.Referencias
+            };
+
+        var detalles = pedido.Detalles.Select(detalle =>
+        {
+            var producto = _productoRepository.ObtenerPorId(detalle.ProductoId);
+            return new PedidoDetalleRespuestaDto
+            {
+                ProductoId = detalle.ProductoId,
+                Nombre = producto?.Nombre ?? "",
+                Cantidad = detalle.Cantidad,
+                PrecioUnitario = detalle.PrecioUnitario,
+                Subtotal = detalle.Subtotal
+            };
+        }).ToList();
+
+        return new PedidoRespuestaDto
+        {
+            Id = pedido.Id,
+            Folio = pedido.Folio,
+            Fecha = pedido.Fecha,
+            Subtotal = pedido.Subtotal,
+            CostoEnvio = pedido.CostoEnvio,
+            Total = pedido.Total,
+            MetodoPago = pedido.MetodoPago,
+            Estado = pedido.Estado,
+            Direccion = direccionDto,
+            Detalles = detalles
+        };
+    }
+
+    private PedidoAdminRespuestaDto MapearAdmin(Pedido pedido)
+    {
+        var pedidoDto = Mapear(pedido);
+        var usuario = _usuarioRepository.ObtenerPorId(pedido.UsuarioId);
+        return new PedidoAdminRespuestaDto
+        {
+            Id = pedidoDto.Id,
+            Folio = pedidoDto.Folio,
+            Fecha = pedidoDto.Fecha,
+            Subtotal = pedidoDto.Subtotal,
+            CostoEnvio = pedidoDto.CostoEnvio,
+            Total = pedidoDto.Total,
+            MetodoPago = pedidoDto.MetodoPago,
+            Estado = pedidoDto.Estado,
+            Direccion = pedidoDto.Direccion,
+            Detalles = pedidoDto.Detalles,
+            Cliente = usuario == null
+                ? new PedidoClienteRespuestaDto()
+                : new PedidoClienteRespuestaDto
+                {
+                    Id = usuario.Id,
+                    Nombre = usuario.Nombre,
+                    Apellidos = usuario.Apellidos,
+                    Email = usuario.Email
+                }
+        };
     }
 
     private void DevolverStock(Pedido pedido)

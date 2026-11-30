@@ -19,7 +19,7 @@ public class ProductosController : ControllerBase
 
     // GET: api/productos?categoriaId=&buscar=&incluirInactivos=
     [HttpGet]
-    [ProducesResponseType(typeof(List<Producto>), 200)]
+    [ProducesResponseType(typeof(List<ProductoRespuestaDto>), 200)]
     // TODO Fase 6: incluirInactivos solo podrá usarlo un Administrador.
     public IActionResult ObtenerTodos(
         [FromQuery] int? categoriaId = null,
@@ -31,7 +31,7 @@ public class ProductosController : ControllerBase
 
     // GET: api/productos/5
     [HttpGet("{id:int}")]
-    [ProducesResponseType(typeof(Producto), 200)]
+    [ProducesResponseType(typeof(ProductoRespuestaDto), 200)]
     [ProducesResponseType(404)]
     public IActionResult ObtenerPorId(int id, [FromQuery] bool incluirInactivos = false)
     {
@@ -45,46 +45,26 @@ public class ProductosController : ControllerBase
 
     // POST: api/productos
     [HttpPost]
-    [ProducesResponseType(typeof(Producto), 201)]
+    [ProducesResponseType(typeof(ProductoRespuestaDto), 201)]
     [ProducesResponseType(400)]
     public IActionResult Agregar([FromBody] ProductoDto dto)
     {
-        var producto = new Producto
-        {
-            Nombre = dto.Nombre,
-            Descripcion = dto.Descripcion,
-            Precio = dto.Precio,
-            Stock = dto.Stock,
-            ImagenUrl = dto.ImagenUrl ?? "",
-            CategoriaId = dto.CategoriaId,
-            Activo = dto.Activo
-        };
-        var creado = _service.Agregar(producto);
+        var creado = _service.Agregar(dto);
         return CreatedAtAction(nameof(ObtenerPorId), new { id = creado.Id }, creado);
     }
 
     // PUT: api/productos/5
     [HttpPut("{id:int}")]
-    [ProducesResponseType(204)]
+    [ProducesResponseType(typeof(ProductoRespuestaDto), 200)]
     [ProducesResponseType(404)]
     [ProducesResponseType(400)]
     public IActionResult Actualizar(int id, [FromBody] ProductoDto dto)
     {
-        var producto = new Producto
-        {
-            Nombre = dto.Nombre,
-            Descripcion = dto.Descripcion,
-            Precio = dto.Precio,
-            Stock = dto.Stock,
-            ImagenUrl = dto.ImagenUrl ?? "",
-            CategoriaId = dto.CategoriaId,
-            Activo = dto.Activo
-        };
-        if (!_service.Actualizar(id, producto))
+        if (!_service.Actualizar(id, dto))
         {
             throw new NoEncontradoException("El producto no existe");
         }
-        return NoContent();
+        return Ok(_service.ObtenerPorId(id));
     }
 
     // DELETE: api/productos/5

@@ -1,6 +1,7 @@
 using E_Commerce_Full_Stack_main.Models;
 using E_Commerce_Full_Stack_main.Repositories;
 using E_Commerce_Full_Stack_main.Exceptions;
+using E_Commerce_Full_Stack_main.Dtos;
 
 namespace E_Commerce_Full_Stack_main.Services;
 
@@ -15,15 +16,15 @@ public class CarritoService : ICarritoService
         _productoRepository = productoRepository;
     }
 
-    public Carrito ObtenerPorUsuarioId(int usuarioId)
+    public CarritoRespuestaDto ObtenerPorUsuarioId(int usuarioId)
     {
         if (usuarioId <= 0)
             throw new ValidacionException("El usuario es obligatorio");
 
-        return _carritoRepository.ObtenerPorUsuarioId(usuarioId);
+        return Mapear(_carritoRepository.ObtenerPorUsuarioId(usuarioId));
     }
 
-    public DetalleCarrito AgregarItem(int usuarioId, int productoId, int cantidad)
+    public CarritoRespuestaDto AgregarItem(int usuarioId, int productoId, int cantidad)
     {
         if (usuarioId <= 0)
             throw new ValidacionException("El usuario es obligatorio");
@@ -43,20 +44,21 @@ public class CarritoService : ICarritoService
         if (cantidadFinal > producto.Stock)
             throw new ValidacionException($"No hay stock suficiente. Disponible: {producto.Stock}");
 
-        return _carritoRepository.AgregarOActualizarItem(usuarioId, productoId, cantidad);
+        _carritoRepository.AgregarOActualizarItem(usuarioId, productoId, cantidad);
+        return Mapear(_carritoRepository.ObtenerPorUsuarioId(usuarioId));
     }
 
-    public bool ActualizarCantidad(int usuarioId, int detalleId, int cantidad)
+    public CarritoRespuestaDto ActualizarCantidad(int usuarioId, int detalleId, int cantidad)
     {
         if (usuarioId <= 0)
             throw new ValidacionException("El usuario es obligatorio");
-        if (cantidad < 0)
-            throw new ValidacionException("La cantidad no puede ser negativa");
+        if (cantidad < 1)
+            throw new ValidacionException("La cantidad debe ser mayor a 0");
 
         var carrito = _carritoRepository.ObtenerPorUsuarioId(usuarioId);
         var detalle = carrito.Detalles.FirstOrDefault(d => d.Id == detalleId);
         if (detalle == null)
-            return false;
+            throw new NoEncontradoException("El item del carrito no existe");
 
         if (cantidad > 0)
         {
@@ -69,7 +71,9 @@ public class CarritoService : ICarritoService
                 throw new ValidacionException($"No hay stock suficiente. Disponible: {producto.Stock}");
         }
 
-        return _carritoRepository.ActualizarCantidad(usuarioId, detalleId, cantidad);
+        if (!_carritoRepository.ActualizarCantidad(usuarioId, detalleId, cantidad))
+            throw new NoEncontradoException("El item del carrito no existe");
+        return Mapear(_carritoRepository.ObtenerPorUsuarioId(usuarioId));
     }
 
     public bool EliminarItem(int usuarioId, int detalleId)
@@ -108,5 +112,44 @@ public class CarritoService : ICarritoService
         decimal total = subtotal + costoEnvio;
 
         return (subtotal, costoEnvio, total);
+    }
+
+    private CarritoRespuestaDto Mapear(Carrito carrito)
+    {
+        var items = new List<CarritoItemRespuestaDto>();
+        decimal subtotal = 0;
+
+        foreach (var detalle in carrito.Detalles)
+        {
+            var producto = _productoRepository.ObtenerPorId(detalle.ProductoId);
+            if (producto == null)
+                continue;
+
+            var subtotalItem = producto.Precio * detalle.Cantidad;
+            subtotal += subtotalItem;
+            items.Add(new CarritoItemRespuestaDto
+            {
+                Id = detalle.Id,
+                ProductoId = producto.Id,
+                Nombre = producto.Nombre,
+                ImagenUrl = producto.ImagenUrl,
+                PrecioUnitario = producto.Precio,
+                Cantidad = detalle.Cantidad,
+                Subtotal = subtotalItem,
+                StockDisponible = producto.Stock
+            });
+        }
+
+        if (subtotal == 0)
+            return new CarritoRespuestaDto();
+
+        var costoEnvio = subtotal < 999m ? 99m : 0m;
+        return new CarritoRespuestaDto
+        {
+            Items = items,
+            Subtotal = subtotal,
+            CostoEnvio = costoEnvio,
+            Total = subtotal + costoEnvio
+        };
     }
 }

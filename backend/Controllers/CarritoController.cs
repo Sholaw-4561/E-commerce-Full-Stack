@@ -18,42 +18,21 @@ public class CarritoController : ControllerBase
 
     // GET: api/carrito?usuarioId=1
     [HttpGet]
-    [ProducesResponseType(200)]
+    [ProducesResponseType(typeof(CarritoRespuestaDto), 200)]
     [ProducesResponseType(400)]
     public IActionResult ObtenerCarrito([FromQuery] int usuarioId)
     {
-        var carrito = _service.ObtenerPorUsuarioId(usuarioId);
-        var totales = _service.CalcularTotales(carrito);
-        return Ok(new
-        {
-            carrito.Id,
-            carrito.UsuarioId,
-            carrito.FechaActualizacion,
-            items = carrito.Detalles,
-            subtotal = totales.Subtotal,
-            costoEnvio = totales.CostoEnvio,
-            total = totales.Total
-        });
+        return Ok(_service.ObtenerPorUsuarioId(usuarioId));
     }
 
     // POST: api/carrito/items
     [HttpPost("items")]
-    [ProducesResponseType(200)]
+    [ProducesResponseType(typeof(CarritoRespuestaDto), 201)]
     [ProducesResponseType(400)]
     public IActionResult AgregarItem([FromBody] AgregarItemCarritoDto dto)
     {
-        var detalle = _service.AgregarItem(dto.UsuarioId, dto.ProductoId, dto.Cantidad);
-        var carritoActualizado = _service.ObtenerPorUsuarioId(dto.UsuarioId);
-        var totales = _service.CalcularTotales(carritoActualizado);
-        return Ok(new
-        {
-            itemAgregado = detalle,
-            carritoId = carritoActualizado.Id,
-            items = carritoActualizado.Detalles,
-            subtotal = totales.Subtotal,
-            costoEnvio = totales.CostoEnvio,
-            total = totales.Total
-        });
+        var carrito = _service.AgregarItem(dto.UsuarioId, dto.ProductoId, dto.Cantidad);
+        return StatusCode(StatusCodes.Status201Created, carrito);
     }
 
     // PUT: api/carrito/items/5
@@ -63,11 +42,7 @@ public class CarritoController : ControllerBase
     [ProducesResponseType(400)]
     public IActionResult ActualizarCantidad(int detalleId, [FromBody] ActualizarCantidadCarritoDto dto)
     {
-        if (!_service.ActualizarCantidad(dto.UsuarioId, detalleId, dto.Cantidad))
-        {
-            throw new NoEncontradoException("El item del carrito no existe");
-        }
-        return NoContent();
+        return Ok(_service.ActualizarCantidad(dto.UsuarioId, detalleId, dto.Cantidad));
     }
 
     // DELETE: api/carrito/items/5?usuarioId=1

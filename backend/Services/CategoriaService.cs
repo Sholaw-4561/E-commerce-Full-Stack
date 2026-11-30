@@ -1,6 +1,7 @@
 using E_Commerce_Full_Stack_main.Models;
 using E_Commerce_Full_Stack_main.Repositories;
 using E_Commerce_Full_Stack_main.Exceptions;
+using E_Commerce_Full_Stack_main.Dtos;
 
 namespace E_Commerce_Full_Stack_main.Services;
 
@@ -19,7 +20,7 @@ public class CategoriaService : ICategoriaService
             throw new ValidacionException("El nombre de la categoria no puede estar vacio");
     }
 
-    public List<Categoria> ObtenerTodas(bool incluirInactivas = false)
+    public List<CategoriaRespuestaDto> ObtenerTodas(bool incluirInactivas = false)
     {
         var categorias = _repository.ObtenerTodas();
 
@@ -28,22 +29,35 @@ public class CategoriaService : ICategoriaService
             categorias = categorias.Where(c => c.Activa).ToList();
         }
 
-        return categorias;
+        return categorias.Select(Mapear).ToList();
     }
 
-    public Categoria? ObtenerPorId(int id)
+    public CategoriaRespuestaDto? ObtenerPorId(int id)
     {
-        return _repository.ObtenerPorId(id);
+        var categoria = _repository.ObtenerPorId(id);
+        return categoria == null ? null : Mapear(categoria);
     }
 
-    public Categoria Agregar(Categoria nuevaCategoria)
+    public CategoriaRespuestaDto Agregar(CategoriaDto dto)
     {
+        var nuevaCategoria = new Categoria
+        {
+            Nombre = dto.Nombre,
+            Descripcion = dto.Descripcion,
+            Activa = dto.Activa
+        };
         Validar(nuevaCategoria);
-        return _repository.Agregar(nuevaCategoria);
+        return Mapear(_repository.Agregar(nuevaCategoria));
     }
 
-    public bool Actualizar(int id, Categoria actualizada)
+    public bool Actualizar(int id, CategoriaDto dto)
     {
+        var actualizada = new Categoria
+        {
+            Nombre = dto.Nombre,
+            Descripcion = dto.Descripcion,
+            Activa = dto.Activa
+        };
         Validar(actualizada);
         return _repository.Actualizar(id, actualizada);
     }
@@ -51,5 +65,16 @@ public class CategoriaService : ICategoriaService
     public bool Eliminar(int id)
     {
         return _repository.Eliminar(id);
+    }
+
+    private static CategoriaRespuestaDto Mapear(Categoria categoria)
+    {
+        return new CategoriaRespuestaDto
+        {
+            Id = categoria.Id,
+            Nombre = categoria.Nombre,
+            Descripcion = categoria.Descripcion,
+            Activa = categoria.Activa
+        };
     }
 }
