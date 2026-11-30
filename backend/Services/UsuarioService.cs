@@ -23,9 +23,9 @@ public class UsuarioService : IUsuarioService
         if (string.IsNullOrWhiteSpace(usuario.Apellidos))
             throw new ValidacionException("Los apellidos son obligatorios");
         if (string.IsNullOrWhiteSpace(usuario.Email) || !usuario.Email.Contains('@'))
-            throw new ValidacionException("El correo electronico no es valido");
+            throw new ValidacionException("El correo electrónico no es válido");
         if (string.IsNullOrWhiteSpace(usuario.Telefono))
-            throw new ValidacionException("El telefono es obligatorio");
+            throw new ValidacionException("El teléfono es obligatorio");
     }
 
     public UsuarioRespuestaDto? ObtenerPorId(int id)
@@ -54,7 +54,7 @@ public class UsuarioService : IUsuarioService
         ValidarDatosBasicos(nuevoUsuario);
 
         if (string.IsNullOrWhiteSpace(nuevoUsuario.PasswordHash))
-            throw new ValidacionException("La contrasena es obligatoria");
+            throw new ValidacionException("La contraseña es obligatoria");
 
         var existente = _repository.ObtenerPorEmail(nuevoUsuario.Email);
         if (existente != null)
@@ -88,10 +88,12 @@ public class UsuarioService : IUsuarioService
 
         var otroConMismoEmail = _repository.ObtenerPorEmail(actualizado.Email);
         if (otroConMismoEmail != null && otroConMismoEmail.Id != id)
-            throw new ConflictoException("Ese correo ya esta en uso por otro usuario");
+            throw new ConflictoException("Ese correo ya está en uso por otro usuario");
 
         actualizado.Rol = existente.Rol;
         actualizado.Activo = existente.Activo;
+        actualizado.Email = existente.Email;
+        actualizado.FechaRegistro = existente.FechaRegistro;
         actualizado.PasswordHash = existente.PasswordHash;
 
         return _repository.Actualizar(id, actualizado);

@@ -21,7 +21,7 @@ public class DireccionService : IDireccionService
         if (string.IsNullOrWhiteSpace(direccion.Calle))
             throw new ValidacionException("La calle es obligatoria");
         if (string.IsNullOrWhiteSpace(direccion.NumeroExterior))
-            throw new ValidacionException("El numero exterior es obligatorio");
+            throw new ValidacionException("El número exterior es obligatorio");
         if (string.IsNullOrWhiteSpace(direccion.Colonia))
             throw new ValidacionException("La colonia es obligatoria");
         if (string.IsNullOrWhiteSpace(direccion.Ciudad))
@@ -29,7 +29,7 @@ public class DireccionService : IDireccionService
         if (string.IsNullOrWhiteSpace(direccion.Estado))
             throw new ValidacionException("El estado es obligatorio");
         if (string.IsNullOrWhiteSpace(direccion.CodigoPostal))
-            throw new ValidacionException("El codigo postal es obligatorio");
+            throw new ValidacionException("El código postal es obligatorio");
     }
 
     public List<DireccionRespuestaDto> ObtenerPorUsuarioId(int usuarioId)
@@ -37,10 +37,12 @@ public class DireccionService : IDireccionService
         return _repository.ObtenerPorUsuarioId(usuarioId).Select(Mapear).ToList();
     }
 
-    public DireccionRespuestaDto? ObtenerPorId(int id)
+    public DireccionRespuestaDto ObtenerPorId(int id, int usuarioId)
     {
         var direccion = _repository.ObtenerPorId(id);
-        return direccion == null ? null : Mapear(direccion);
+        if (direccion == null || direccion.UsuarioId != usuarioId)
+            throw new NoEncontradoException("La dirección no existe");
+        return Mapear(direccion);
     }
 
     public DireccionRespuestaDto Agregar(int usuarioId, DireccionDto dto)

@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Mvc;
-using E_Commerce_Full_Stack_main.Models;
 using E_Commerce_Full_Stack_main.Services;
 using E_Commerce_Full_Stack_main.Exceptions;
 using E_Commerce_Full_Stack_main.Dtos;
@@ -35,14 +34,9 @@ public class DireccionesController : ControllerBase
     [HttpGet("{id:int}")]
     [ProducesResponseType(typeof(DireccionRespuestaDto), 200)]
     [ProducesResponseType(404)]
-    public IActionResult ObtenerPorId(int id)
+    public IActionResult ObtenerPorId(int id, [FromQuery] int usuarioId)
     {
-        var direccion = _service.ObtenerPorId(id);
-        if (direccion == null)
-        {
-            throw new NoEncontradoException("La direccion no existe");
-        }
-        return Ok(direccion);
+        return Ok(_service.ObtenerPorId(id, usuarioId));
     }
 
     // POST: api/direcciones
@@ -52,7 +46,7 @@ public class DireccionesController : ControllerBase
     public IActionResult Agregar([FromQuery] int usuarioId, [FromBody] DireccionDto dto)
     {
         var creada = _service.Agregar(usuarioId, dto);
-        return CreatedAtAction(nameof(ObtenerPorId), new { id = creada.Id }, creada);
+        return CreatedAtAction(nameof(ObtenerPorId), new { id = creada.Id, usuarioId }, creada);
     }
 
     // PUT: api/direcciones/5?usuarioId=1
@@ -64,9 +58,9 @@ public class DireccionesController : ControllerBase
     {
         if (!_service.Actualizar(id, usuarioId, dto))
         {
-            throw new NoEncontradoException("La direccion no existe");
+            throw new NoEncontradoException("La dirección no existe");
         }
-        var direccionActualizada = _service.ObtenerPorId(id);
+        var direccionActualizada = _service.ObtenerPorId(id, usuarioId);
         return Ok(direccionActualizada);
     }
 
@@ -78,7 +72,7 @@ public class DireccionesController : ControllerBase
     {
         if (!_service.Eliminar(id, usuarioId))
         {
-            throw new NoEncontradoException("La direccion no existe");
+            throw new NoEncontradoException("La dirección no existe");
         }
         return NoContent();
     }

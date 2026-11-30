@@ -54,7 +54,7 @@ public class CarritoController : ControllerBase
     {
         if (!_service.EliminarItem(usuarioId, detalleId))
         {
-            throw new NoEncontradoException("El item del carrito no existe");
+            throw new NoEncontradoException("El artículo del carrito no existe");
         }
         return NoContent();
     }

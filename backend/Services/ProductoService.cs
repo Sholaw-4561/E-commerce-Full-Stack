@@ -19,13 +19,13 @@ public class ProductoService : IProductoService
     private static void Validar(Producto producto)
     {
         if (string.IsNullOrWhiteSpace(producto.Nombre))
-            throw new ValidacionException("El nombre del producto no puede estar vacio");
+            throw new ValidacionException("El nombre del producto no puede estar vacío");
         if (producto.Precio <= 0)
-            throw new ValidacionException("El precio debe ser mayor a 0");
+            throw new ValidacionException("El precio debe ser mayor que 0");
         if (producto.Stock < 0)
             throw new ValidacionException("El stock no puede ser negativo");
         if (producto.CategoriaId <= 0)
-            throw new ValidacionException("La categoria es obligatoria");
+            throw new ValidacionException("La categoría es obligatoria");
     }
 
     public List<ProductoRespuestaDto> ObtenerTodos(int? categoriaId = null, string? buscar = null, bool incluirInactivos = false)
@@ -54,7 +54,7 @@ public class ProductoService : IProductoService
             Descripcion = dto.Descripcion,
             Precio = dto.Precio,
             Stock = dto.Stock,
-            ImagenUrl = dto.ImagenUrl ?? "",
+            ImagenUrl = dto.ImagenUrl,
             CategoriaId = dto.CategoriaId,
             Activo = dto.Activo
         };
@@ -83,7 +83,7 @@ public class ProductoService : IProductoService
             Descripcion = dto.Descripcion,
             Precio = dto.Precio,
             Stock = dto.Stock,
-            ImagenUrl = dto.ImagenUrl ?? "",
+            ImagenUrl = dto.ImagenUrl,
             CategoriaId = dto.CategoriaId,
             Activo = dto.Activo
         };

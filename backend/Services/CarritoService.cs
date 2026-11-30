@@ -29,13 +29,13 @@ public class CarritoService : ICarritoService
         if (usuarioId <= 0)
             throw new ValidacionException("El usuario es obligatorio");
         if (cantidad <= 0)
-            throw new ValidacionException("La cantidad debe ser mayor a 0");
+            throw new ValidacionException("La cantidad debe ser mayor que 0");
 
         var producto = _productoRepository.ObtenerPorId(productoId);
         if (producto == null)
             throw new NoEncontradoException("El producto no existe");
         if (!producto.Activo || producto.Stock <= 0)
-            throw new ValidacionException("El producto no esta disponible para compra");
+            throw new ValidacionException("El producto no está disponible para compra");
 
         var carritoActual = _carritoRepository.ObtenerPorUsuarioId(usuarioId);
         var detalleExistente = carritoActual.Detalles.FirstOrDefault(d => d.ProductoId == productoId);
@@ -53,12 +53,12 @@ public class CarritoService : ICarritoService
         if (usuarioId <= 0)
             throw new ValidacionException("El usuario es obligatorio");
         if (cantidad < 1)
-            throw new ValidacionException("La cantidad debe ser mayor a 0");
+            throw new ValidacionException("La cantidad debe ser mayor que 0");
 
         var carrito = _carritoRepository.ObtenerPorUsuarioId(usuarioId);
         var detalle = carrito.Detalles.FirstOrDefault(d => d.Id == detalleId);
         if (detalle == null)
-            throw new NoEncontradoException("El item del carrito no existe");
+            throw new NoEncontradoException("El artículo del carrito no existe");
 
         if (cantidad > 0)
         {
@@ -66,13 +66,13 @@ public class CarritoService : ICarritoService
             if (producto == null)
                 throw new NoEncontradoException("El producto no existe");
             if (!producto.Activo || producto.Stock <= 0)
-                throw new ValidacionException("El producto no esta disponible");
+                throw new ValidacionException("El producto no está disponible");
             if (cantidad > producto.Stock)
                 throw new ValidacionException($"No hay stock suficiente. Disponible: {producto.Stock}");
         }
 
         if (!_carritoRepository.ActualizarCantidad(usuarioId, detalleId, cantidad))
-            throw new NoEncontradoException("El item del carrito no existe");
+            throw new NoEncontradoException("El artículo del carrito no existe");
         return Mapear(_carritoRepository.ObtenerPorUsuarioId(usuarioId));
     }
 

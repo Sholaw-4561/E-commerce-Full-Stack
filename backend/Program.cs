@@ -45,6 +45,16 @@ builder.Services.AddScoped<IPedidoService, PedidoService>();
 var app = builder.Build();
 
 app.UseMiddleware<ManejadorErroresMiddleware>();
+app.UseStatusCodePages(async contexto =>
+{
+    contexto.HttpContext.Response.ContentType = "application/json";
+    await contexto.HttpContext.Response.WriteAsJsonAsync(new
+    {
+        mensaje = contexto.HttpContext.Response.StatusCode == StatusCodes.Status404NotFound
+            ? "La ruta solicitada no existe"
+            : "La solicitud no pudo completarse"
+    });
+});
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

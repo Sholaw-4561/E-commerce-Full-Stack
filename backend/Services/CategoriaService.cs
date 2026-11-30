@@ -17,7 +17,7 @@ public class CategoriaService : ICategoriaService
     private static void Validar(Categoria categoria)
     {
         if (string.IsNullOrWhiteSpace(categoria.Nombre))
-            throw new ValidacionException("El nombre de la categoria no puede estar vacio");
+            throw new ValidacionException("El nombre de la categoría no puede estar vacío");
     }
 
     public List<CategoriaRespuestaDto> ObtenerTodas(bool incluirInactivas = false)

@@ -35,7 +35,7 @@ public class CategoriasController : ControllerBase
         var categoria = _service.ObtenerPorId(id);
         if (categoria == null)
         {
-            throw new NoEncontradoException("La categoria no existe");
+            throw new NoEncontradoException("La categoría no existe");
         }
         return Ok(categoria);
     }
@@ -59,7 +59,7 @@ public class CategoriasController : ControllerBase
     {
         if (!_service.Actualizar(id, dto))
         {
-            throw new NoEncontradoException("La categoria no existe");
+            throw new NoEncontradoException("La categoría no existe");
         }
         return Ok(_service.ObtenerPorId(id));
     }
@@ -72,7 +72,7 @@ public class CategoriasController : ControllerBase
     {
         if (!_service.Eliminar(id))
         {
-            throw new NoEncontradoException("La categoria no existe");
+            throw new NoEncontradoException("La categoría no existe");
         }
         return NoContent();
     }

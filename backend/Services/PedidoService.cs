@@ -34,7 +34,7 @@ public class PedidoService : IPedidoService
         {
             var estadosValidos = new[] { EstadosPedido.Pendiente, EstadosPedido.Pagado, EstadosPedido.Enviado, EstadosPedido.Entregado, EstadosPedido.Cancelado };
             if (!estadosValidos.Contains(estado, StringComparer.OrdinalIgnoreCase))
-                throw new ValidacionException("Estado de pedido no valido");
+                throw new ValidacionException("El estado del pedido no es válido");
         }
         return _pedidoRepository.ObtenerTodos(estado).Select(p => MapearAdmin(p)).ToList();
     }
@@ -62,17 +62,17 @@ public class PedidoService : IPedidoService
         if (usuarioId <= 0)
             throw new ValidacionException("El usuario es obligatorio");
         if (direccionId <= 0)
-            throw new ValidacionException("La direccion es obligatoria");
+            throw new ValidacionException("La dirección es obligatoria");
         if (metodoPago is not ("Tarjeta" or "Transferencia" or "ContraEntrega"))
             throw new ValidacionException("El método de pago no es válido");
 
         var direccion = _direccionRepository.ObtenerPorId(direccionId);
         if (direccion == null || direccion.UsuarioId != usuarioId)
-            throw new NoEncontradoException("La direccion seleccionada no existe");
+            throw new NoEncontradoException("La dirección seleccionada no existe");
 
         var carrito = _carritoRepository.ObtenerPorUsuarioId(usuarioId);
         if (carrito.Detalles.Count == 0)
-            throw new ValidacionException("El carrito esta vacio");
+            throw new ValidacionException("El carrito está vacío");
 
         var detallesPedido = new List<DetallePedido>();
         decimal subtotal = 0;
@@ -154,7 +154,7 @@ public class PedidoService : IPedidoService
     {
         var estadosValidos = new[] { EstadosPedido.Pendiente, EstadosPedido.Pagado, EstadosPedido.Enviado, EstadosPedido.Entregado, EstadosPedido.Cancelado };
         if (!estadosValidos.Contains(nuevoEstado, StringComparer.OrdinalIgnoreCase))
-            throw new ValidacionException("Estado de pedido no valido");
+            throw new ValidacionException("El estado del pedido no es válido");
 
         var pedido = _pedidoRepository.ObtenerPorId(pedidoId);
         if (pedido == null)
@@ -215,9 +215,10 @@ public class PedidoService : IPedidoService
     {
         var direccion = _direccionRepository.ObtenerPorId(pedido.DireccionId);
         var direccionDto = direccion == null
-            ? new PedidoDireccionRespuestaDto()
+            ? new PedidoDireccionRespuestaDto { Id = pedido.DireccionId }
             : new PedidoDireccionRespuestaDto
             {
+                Id = pedido.DireccionId,
                 Calle = direccion.Calle,
                 NumeroExterior = direccion.NumeroExterior,
                 NumeroInterior = direccion.NumeroInterior,

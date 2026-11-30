@@ -3,7 +3,6 @@ using E_Commerce_Full_Stack_main.Dtos;
 using E_Commerce_Full_Stack_main.Models;
 using E_Commerce_Full_Stack_main.Services;
 using E_Commerce_Full_Stack_main.Exceptions;
-using E_Commerce_Full_Stack_main.Constantes;
 
 namespace E_Commerce_Full_Stack_main.Controllers;
 
@@ -40,7 +39,7 @@ public class AuthController : ControllerBase
     // =========================================================================
     // MI PARTE (hasta el JSON):
     // Deja armado el endpoint y la estructura JSON de respuesta del perfil
-    // usando IUsuarioService y MapearRespuesta (sin PasswordHash).
+    // usando IUsuarioService sin exponer PasswordHash.
     //
     // QUÉ LE TOCA AL COMPAÑERO DE AUTH/JWT DESPUÉS:
     // 1. Agregar [Authorize] en los endpoints protegidos.
