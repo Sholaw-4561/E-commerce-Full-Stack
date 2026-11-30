@@ -3,6 +3,8 @@ using E_Commerce_Full_Stack_main.Dtos;
 using E_Commerce_Full_Stack_main.Exceptions;
 using E_Commerce_Full_Stack_main.Models;
 using E_Commerce_Full_Stack_main.Repositories;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
 
 namespace E_Commerce_Full_Stack_main.Services;
 
@@ -136,7 +138,18 @@ public class PedidoService : IPedidoService
             throw new InvalidOperationException("No se pudo vaciar el carrito durante el checkout");
         }
 
-        await _unitOfWork.GuardarCambiosAsync();
+        for (int intento = 1; ; intento++)
+        {
+            try
+            {
+                await _unitOfWork.GuardarCambiosAsync();
+                break;
+            }
+            catch (DbUpdateException exception) when (intento < 3 && EsDuplicadoFolio(exception))
+            {
+                pedido.Folio = await CrearFolioDisponibleAsync(ahora);
+            }
+        }
 
         var pedidoGuardado = await _pedidoRepository.ObtenerPorIdAsync(pedido.Id)
             ?? throw new InvalidOperationException("No se encontró el pedido recién creado");
@@ -241,6 +254,21 @@ public class PedidoService : IPedidoService
         while (await _pedidoRepository.ExisteFolioAsync(folio));
 
         return folio;
+    }
+
+    private static bool EsDuplicadoFolio(DbUpdateException exception)
+    {
+        for (Exception? actual = exception; actual is not null; actual = actual.InnerException)
+        {
+            if (actual is SqlException sqlException &&
+                sqlException.Number is 2601 or 2627 &&
+                sqlException.Message.Contains("IX_Pedidos_Folio", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static string ObtenerEstadoCanonico(string estado)
