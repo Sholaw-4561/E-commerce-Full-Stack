@@ -3,57 +3,49 @@ using E_Commerce_Full_Stack_main.Dtos;
 using E_Commerce_Full_Stack_main.Models;
 using E_Commerce_Full_Stack_main.Services;
 using E_Commerce_Full_Stack_main.Exceptions;
+using E_Commerce_Full_Stack_main.Constantes;
+using Microsoft.AspNetCore.Authorization;
 
 namespace E_Commerce_Full_Stack_main.Controllers;
 
 [ApiController]
 [Route("api")]
+[Authorize]
 public class PedidosController : ControllerBase
 {
     private readonly IPedidoService _service;
+    private readonly IUsuarioActualService _usuarioActual;
 
-    public PedidosController(IPedidoService service)
+    public PedidosController(IPedidoService service, IUsuarioActualService usuarioActual)
     {
         _service = service;
+        _usuarioActual = usuarioActual;
     }
 
-    // TODO Fase 6: obtener usuarioId del claim del token en un único punto.
-    private int ObtenerUsuarioIdActual(int usuarioId)
-    {
-        if (usuarioId <= 0)
-            throw new ValidacionException("El usuario es obligatorio");
-        return usuarioId;
-    }
-
-    // POST: api/pedidos
     [HttpPost("pedidos")]
     [ProducesResponseType(typeof(PedidoRespuestaDto), 201)]
     [ProducesResponseType(400)]
     public async Task<IActionResult> CrearPedido([FromBody] CrearPedidoDto dto)
     {
-        var usuarioId = ObtenerUsuarioIdActual(dto.UsuarioId);
+        var usuarioId = _usuarioActual.ObtenerId();
         var creado = await _service.CrearDesdeCarritoAsync(usuarioId, dto.DireccionId, dto.MetodoPago);
         return StatusCode(StatusCodes.Status201Created, creado);
     }
 
-    // GET: api/pedidos?usuarioId=1
     [HttpGet("pedidos")]
     [ProducesResponseType(typeof(List<PedidoRespuestaDto>), 200)]
     [ProducesResponseType(400)]
-    public async Task<IActionResult> ObtenerMisPedidos([FromQuery] int usuarioId)
+    public async Task<IActionResult> ObtenerMisPedidos()
     {
-        usuarioId = ObtenerUsuarioIdActual(usuarioId);
-        return Ok(await _service.ObtenerPorUsuarioIdAsync(usuarioId));
+        return Ok(await _service.ObtenerPorUsuarioIdAsync(_usuarioActual.ObtenerId()));
     }
 
-    // GET: api/pedidos/5
     [HttpGet("pedidos/{id:int}")]
     [ProducesResponseType(typeof(PedidoRespuestaDto), 200)]
     [ProducesResponseType(404)]
-    public async Task<IActionResult> ObtenerPorId(int id, [FromQuery] int usuarioId)
+    public async Task<IActionResult> ObtenerPorId(int id)
     {
-        usuarioId = ObtenerUsuarioIdActual(usuarioId);
-        var pedido = await _service.ObtenerPorIdAsync(id, usuarioId);
+        var pedido = await _service.ObtenerPorIdAsync(id, _usuarioActual.ObtenerId());
         if (pedido == null)
         {
             throw new NoEncontradoException("El pedido no existe");
@@ -61,14 +53,13 @@ public class PedidosController : ControllerBase
         return Ok(pedido);
     }
 
-    // PUT: api/pedidos/5/cancelar?usuarioId=1
     [HttpPut("pedidos/{id:int}/cancelar")]
     [ProducesResponseType(typeof(PedidoRespuestaDto), 200)]
     [ProducesResponseType(404)]
     [ProducesResponseType(400)]
-    public async Task<IActionResult> CancelarPedido(int id, [FromQuery] int usuarioId)
+    public async Task<IActionResult> CancelarPedido(int id)
     {
-        usuarioId = ObtenerUsuarioIdActual(usuarioId);
+        var usuarioId = _usuarioActual.ObtenerId();
         if (!await _service.CancelarPedidoAsync(id, usuarioId))
             throw new NoEncontradoException("El pedido no existe");
         var pedido = await _service.ObtenerPorIdAsync(id, usuarioId);
@@ -77,6 +68,7 @@ public class PedidosController : ControllerBase
 
     // GET: api/admin/pedidos?estado=
     [HttpGet("admin/pedidos")]
+    [Authorize(Roles = Roles.Administrador)]
     [ProducesResponseType(typeof(List<PedidoAdminRespuestaDto>), 200)]
     public async Task<IActionResult> ObtenerTodosAdmin([FromQuery] string? estado = null)
     {
@@ -85,6 +77,7 @@ public class PedidosController : ControllerBase
 
     // PUT: api/admin/pedidos/5/estado
     [HttpPut("admin/pedidos/{id:int}/estado")]
+    [Authorize(Roles = Roles.Administrador)]
     [ProducesResponseType(typeof(PedidoRespuestaDto), 200)]
     [ProducesResponseType(404)]
     [ProducesResponseType(400)]
@@ -100,6 +93,7 @@ public class PedidosController : ControllerBase
 
     // GET: api/admin/resumen
     [HttpGet("admin/resumen")]
+    [Authorize(Roles = Roles.Administrador)]
     [ProducesResponseType(200)]
     public async Task<IActionResult> ObtenerResumenAdmin()
     {

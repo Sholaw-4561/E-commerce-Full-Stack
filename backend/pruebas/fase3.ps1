@@ -1,14 +1,23 @@
-param([string]$BaseUrl = "http://localhost:5085")
+param(
+    [string]$BaseUrl = "http://localhost:5085",
+    [string]$AdminEmail = $env:ADMIN_SEED_EMAIL,
+    [string]$AdminPassword = $env:ADMIN_SEED_PASSWORD
+)
 
 $ErrorActionPreference = "Stop"
 $script:CheckoutNumber = 0
+$script:TokensByUserId = @{}
+$script:AdminToken = $null
 
 function GetExpectedStatus([string]$Name) {
     switch -Regex ($Name) {
         '^registro-' { return 201 }
+        '^login-admin$|^login-valido$' { return 200 }
+        '^login-invalido$|^perfil-sin-token$|^anonimo-inactivos-' { return 401 }
+        '^cliente-admin-|^cliente-inactivos-' { return 403 }
         '^duplicado-mayusculas$' { return 409 }
         '^(correo-invalido|password-corta|carrito-cantidad-cero|carrito-mas-stock|imagen-url-abc|admin-filtrar-estado-invalido|estado-foo)$' { return 400 }
-        '^perfil-campos$' { return 200 }
+        '^perfil-campos$|^perfil-claims-no-query$' { return 200 }
         '^crear-categoria$' { return 201 }
         '^categoria-desactivar-' { return 204 }
         '^categoria-incluir-inactivas$|^categoria-catalogo-activo$' { return 200 }
@@ -46,11 +55,55 @@ function GetExpectedStatus([string]$Name) {
 }
 
 function Request {
-    param([string]$Name, [string]$Method, [string]$Path, [object]$Body = $null)
+    param(
+        [string]$Name,
+        [string]$Method,
+        [string]$Path,
+        [object]$Body = $null,
+        [string]$TokenOverride = $null,
+        [switch]$SinToken
+    )
+
+    $userIdForToken = $null
+    if ($Path -match '[?&]usuarioId=(\d+)') {
+        $userIdForToken = [int]$Matches[1]
+    }
+
+    $bodyToSend = $Body
+    if ($Body -is [System.Collections.IDictionary] -and $Body.Contains("usuarioId")) {
+        $userIdForToken = [int]$Body["usuarioId"]
+        $bodyToSend = @{}
+        foreach ($key in $Body.Keys) {
+            if ($key -ne "usuarioId") {
+                $bodyToSend[$key] = $Body[$key]
+            }
+        }
+    }
+
+    $Path = [regex]::Replace($Path, '([?&])usuarioId=\d+', '$1')
+    $Path = $Path.Replace("?&", "?").TrimEnd("?", "&")
+
     $requestArgs = @{ Uri = "$BaseUrl$Path"; Method = $Method; UseBasicParsing = $true }
-    if ($null -ne $Body) {
+    $token = $null
+    if (-not $SinToken) {
+        if ($TokenOverride) {
+            $token = $TokenOverride
+        } elseif ($Path -match '^/api/admin/' -or
+            ($Method -ne "GET" -and $Path -match '^/api/(categorias|productos)(/|$)') -or
+            $Path -match 'incluirInactiv[oa]s=true') {
+            $token = $script:AdminToken
+        } elseif ($null -ne $userIdForToken -and
+            $script:TokensByUserId.ContainsKey([string]$userIdForToken)) {
+            $token = $script:TokensByUserId[[string]$userIdForToken]
+        }
+    }
+    if ($token) {
+        $requestArgs.Headers = @{ Authorization = "Bearer $token" }
+    }
+
+    if ($null -ne $bodyToSend) {
         $requestArgs.ContentType = "application/json"
-        $requestArgs.Body = ConvertTo-Json -InputObject $Body -Depth 20 -Compress
+        $requestArgs.Body = ConvertTo-Json -InputObject $bodyToSend -Depth 20 -Compress
     }
 
     try {
@@ -72,12 +125,20 @@ function Request {
         throw "No hay código esperado configurado para la prueba $Name."
     }
 
-    [Console]::WriteLine("[$Name] esperado HTTP $expectedStatus; real HTTP $status")
-    if ($content) { [Console]::WriteLine($content) }
     $json = $null
     if ($content) {
         try { $json = ConvertFrom-Json -InputObject $content } catch { $json = $content }
     }
+    $displayContent = $content
+    if ($null -ne $json -and $json -isnot [string] -and
+        $null -ne $json.PSObject.Properties["token"]) {
+        $displayJson = ConvertFrom-Json -InputObject (ConvertTo-Json -InputObject $json -Depth 20 -Compress)
+        $displayJson.token = "[redacted]"
+        $displayContent = ConvertTo-Json -InputObject $displayJson -Depth 20 -Compress
+    }
+
+    [Console]::WriteLine("[$Name] esperado HTTP $expectedStatus; real HTTP $status")
+    if ($displayContent) { [Console]::WriteLine($displayContent) }
     if ($status -ge 400) {
         $fields = @()
         if ($null -ne $json -and -not ($json -is [string])) {
@@ -101,8 +162,16 @@ function CreateUser([string]$Name) {
         nombre = "Prueba"; apellidos = $Name; email = $mail
         telefono = "5551234567"; password = "Local-Test-123"
     }
-    if ($r.Status -ne 201) { throw "Falló la creación del usuario de pruebas." }
-    return $r.Json
+    if ($r.Status -ne 201 -or -not $r.Json.token -or -not $r.Json.usuario.id) {
+        throw "Falló la creación del usuario de pruebas."
+    }
+    $expectedFields = @("apellidos", "email", "id", "nombre", "rol", "telefono")
+    $actualFields = @($r.Json.usuario.PSObject.Properties.Name | Sort-Object)
+    if ((Compare-Object $expectedFields $actualFields).Count -ne 0) {
+        throw "El usuario autenticado debe contener exactamente los seis campos acordados."
+    }
+    $script:TokensByUserId[[string]$r.Json.usuario.id] = $r.Json.token
+    return $r.Json.usuario
 }
 
 function CreateProduct([string]$Name, [int]$Category, [decimal]$Price, [int]$Stock, [string]$Image = "https://example.test/item.jpg", [bool]$Active = $true) {
@@ -145,17 +214,51 @@ function Checkout([int]$User, [int]$Address, [string]$Payment = "Tarjeta") {
     }
 }
 
+if ([string]::IsNullOrWhiteSpace($AdminEmail) -or [string]::IsNullOrWhiteSpace($AdminPassword)) {
+    throw "Configura ADMIN_SEED_EMAIL y ADMIN_SEED_PASSWORD para ejecutar las pruebas protegidas."
+}
+$adminLogin = Request "login-admin" POST "/api/auth/login" @{
+    email = $AdminEmail; password = $AdminPassword
+}
+if (-not $adminLogin.Json.token -or $adminLogin.Json.usuario.rol -ne "Administrador") {
+    throw "El inicio de sesión del administrador no devolvió un token y rol válidos."
+}
+$script:AdminToken = $adminLogin.Json.token
+
 $tag = [guid]::NewGuid().ToString("N").Substring(0, 8)
 $user = CreateUser "fase3-$tag"
 $other = CreateUser "otro-$tag"
 $uid = [int]$user.id
 $otherUid = [int]$other.id
 
+$login = Request "login-valido" POST "/api/auth/login" @{
+    email = $user.email; password = "Local-Test-123"
+}
+if (-not $login.Json.token -or $login.Json.usuario.id -ne $uid) {
+    throw "El login válido debe devolver el usuario y el token."
+}
+Request "login-invalido" POST "/api/auth/login" @{
+    email = $user.email; password = "Incorrecta-123"
+} | Out-Null
+Request "perfil-sin-token" GET "/api/auth/perfil" -SinToken | Out-Null
+Request "cliente-admin-resumen" GET "/api/admin/resumen" -TokenOverride $script:TokensByUserId[[string]$uid] | Out-Null
+Request "cliente-admin-categoria" POST "/api/categorias" @{
+    nombre = "NoAutorizada-$tag"; descripcion = "No debe crearse"; activa = $true
+} -TokenOverride $script:TokensByUserId[[string]$uid] | Out-Null
+Request "anonimo-inactivos-categorias" GET "/api/categorias?incluirInactivas=true" -SinToken | Out-Null
+Request "cliente-inactivos-categorias" GET "/api/categorias?incluirInactivas=true" -TokenOverride $script:TokensByUserId[[string]$uid] | Out-Null
+Request "anonimo-inactivos-productos" GET "/api/productos?incluirInactivos=true" -SinToken | Out-Null
+Request "cliente-inactivos-productos" GET "/api/productos?incluirInactivos=true" -TokenOverride $script:TokensByUserId[[string]$uid] | Out-Null
 $profile = Request "perfil-campos" GET "/api/auth/perfil?usuarioId=$uid"
 $expectedProfileFields = @("apellidos", "email", "id", "nombre", "rol", "telefono")
 $actualProfileFields = @($profile.Json.PSObject.Properties.Name | Sort-Object)
 if ((Compare-Object $expectedProfileFields $actualProfileFields).Count -ne 0) {
     throw "El perfil debe contener exactamente id, nombre, apellidos, email, telefono y rol."
+}
+$claimsProfile = Request "perfil-claims-no-query" GET "/api/auth/perfil?usuarioId=$otherUid" `
+    -TokenOverride $script:TokensByUserId[[string]$uid]
+if ($claimsProfile.Json.id -ne $uid) {
+    throw "El perfil debe identificar al usuario desde el token e ignorar usuarioId externo."
 }
 Request "duplicado-mayusculas" POST "/api/auth/registro" @{
     nombre = "Prueba"; apellidos = "Duplicado"; email = $user.email.ToUpperInvariant()

@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using E_Commerce_Full_Stack_main.Constantes;
 using E_Commerce_Full_Stack_main.Dtos;
 using E_Commerce_Full_Stack_main.Exceptions;
@@ -29,6 +28,19 @@ public class UsuarioService : IUsuarioService
         return _repository.ObtenerPorEmailAsync(email.Trim().ToLowerInvariant());
     }
 
+    public async Task<UsuarioRespuestaDto?> AutenticarAsync(string email, string password)
+    {
+        var usuario = await ObtenerPorEmailAsync(email);
+        if (usuario is null ||
+            !usuario.Activo ||
+            !PasswordHashService.Verificar(password, usuario.PasswordHash))
+        {
+            return null;
+        }
+
+        return Mapear(usuario);
+    }
+
     public async Task<UsuarioRespuestaDto> RegistrarAsync(RegistroUsuarioDto dto)
     {
         var usuario = new Usuario
@@ -37,7 +49,7 @@ public class UsuarioService : IUsuarioService
             Apellidos = dto.Apellidos,
             Email = dto.Email.Trim().ToLowerInvariant(),
             Telefono = dto.Telefono,
-            PasswordHash = CrearHashPassword(dto.Password),
+            PasswordHash = PasswordHashService.CrearHash(dto.Password),
             Rol = Roles.Cliente,
             FechaRegistro = DateTime.UtcNow,
             Activo = true
@@ -84,11 +96,4 @@ public class UsuarioService : IUsuarioService
         };
     }
 
-    private static string CrearHashPassword(string password)
-    {
-        const int iterations = 210_000;
-        var salt = RandomNumberGenerator.GetBytes(16);
-        var hash = Rfc2898DeriveBytes.Pbkdf2(password, salt, iterations, HashAlgorithmName.SHA256, 32);
-        return $"pbkdf2-sha256${iterations}${Convert.ToBase64String(salt)}${Convert.ToBase64String(hash)}";
-    }
 }

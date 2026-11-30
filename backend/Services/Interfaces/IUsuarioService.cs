@@ -8,6 +8,7 @@ public interface IUsuarioService
 {
     Task<UsuarioRespuestaDto?> ObtenerPorIdAsync(int id);
     Task<Usuario?> ObtenerPorEmailAsync(string email);
+    Task<UsuarioRespuestaDto?> AutenticarAsync(string email, string password);
     Task<UsuarioRespuestaDto> RegistrarAsync(RegistroUsuarioDto nuevoUsuario);
     Task<bool> ActualizarPerfilAsync(int id, ActualizarPerfilDto actualizado);
 }
