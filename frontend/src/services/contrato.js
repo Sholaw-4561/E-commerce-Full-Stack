@@ -19,7 +19,17 @@ export function adaptarLista(payload, property = 'items') {
 export function adaptarUsuario(payload) {
   // TODO: confirmar con backend si auth responde el usuario directamente o envuelto en "usuario".
   const object = asObject(payload)
-  return asObject(object.usuario ?? object.user ?? object)
+  const usuario = asObject(object.usuario ?? object.user ?? object)
+  return {
+    id: usuario.id,
+    nombre: usuario.nombre,
+    apellidos: usuario.apellidos,
+    email: usuario.email,
+    telefono: usuario.telefono,
+    rol: usuario.rol,
+    fechaRegistro: usuario.fechaRegistro,
+    activo: usuario.activo,
+  }
 }
 
 export function adaptarProducto(payload) {
@@ -60,6 +70,74 @@ export function adaptarCarrito(payload) {
     subtotal: amount(carrito.subtotal),
     costoEnvio: amount(carrito.costoEnvio),
     total: amount(carrito.total),
+  }
+}
+
+export function adaptarDireccion(payload) {
+  // TODO: confirmar con backend si una dirección se devuelve directamente o bajo "direccion".
+  const object = asObject(payload)
+  const direccion = asObject(object.direccion ?? object)
+  if (direccion.id === null || direccion.id === undefined || direccion.id === '') {
+    throw new Error('La respuesta del servidor no contiene el identificador de la dirección.')
+  }
+  return {
+    id: direccion.id,
+    calle: direccion.calle ?? '',
+    numeroExterior: direccion.numeroExterior ?? '',
+    numeroInterior: direccion.numeroInterior ?? '',
+    colonia: direccion.colonia ?? '',
+    ciudad: direccion.ciudad ?? '',
+    estado: direccion.estado ?? '',
+    codigoPostal: direccion.codigoPostal ?? '',
+    referencias: direccion.referencias ?? '',
+    predeterminada: Boolean(direccion.predeterminada),
+  }
+}
+
+export function adaptarDireccionEntrada(direccion) {
+  // TODO: confirmar con backend si PUT requiere todos estos campos y si predeterminada=true actualiza las demás direcciones del usuario.
+  return {
+    calle: direccion.calle,
+    numeroExterior: direccion.numeroExterior,
+    numeroInterior: direccion.numeroInterior || null,
+    colonia: direccion.colonia,
+    ciudad: direccion.ciudad,
+    estado: direccion.estado,
+    codigoPostal: direccion.codigoPostal,
+    referencias: direccion.referencias || null,
+    predeterminada: Boolean(direccion.predeterminada),
+  }
+}
+
+export function adaptarPedido(payload) {
+  // TODO: confirmar con backend si pedidos se devuelven directamente o bajo "pedido".
+  const object = asObject(payload)
+  const pedido = asObject(object.pedido ?? object)
+  if (pedido.id === null || pedido.id === undefined || pedido.id === '') {
+    throw new Error('La respuesta del servidor no contiene el identificador del pedido.')
+  }
+  const direccion = pedido.direccion ? adaptarDireccion(pedido.direccion) : null
+  const detalles = Array.isArray(pedido.detalles)
+    ? pedido.detalles.map((detalle) => ({
+      productoId: detalle.productoId,
+      nombre: detalle.nombre ?? '',
+      cantidad: Number(detalle.cantidad) || 0,
+      precioUnitario: amount(detalle.precioUnitario),
+      subtotal: amount(detalle.subtotal),
+    }))
+    : []
+
+  return {
+    id: pedido.id,
+    folio: pedido.folio ?? '',
+    fecha: pedido.fecha,
+    subtotal: amount(pedido.subtotal),
+    costoEnvio: amount(pedido.costoEnvio),
+    total: amount(pedido.total),
+    metodoPago: pedido.metodoPago ?? '',
+    estado: pedido.estado ?? '',
+    direccion,
+    detalles,
   }
 }
 

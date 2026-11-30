@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AUTH_STORAGE_KEY } from '../services/api.js'
 import {
+  actualizarPerfil as actualizarPerfilApi,
   iniciarSesion as iniciarSesionApi,
   registrarUsuario as registrarUsuarioApi,
 } from '../services/authService.js'
 import { AuthContext } from './authContext.js'
+import { ROLES } from '../utils/constantes.js'
 
 function leerSesionGuardada() {
   if (typeof window === 'undefined') return null
@@ -48,6 +50,10 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener('auth:unauthorized', handleUnauthorized)
   }, [])
 
+  useEffect(() => {
+    guardarSesion(session)
+  }, [session])
+
   const login = useCallback(async (credentials) => {
     const result = await iniciarSesionApi(credentials)
     if (!result.token) {
@@ -58,7 +64,6 @@ export function AuthProvider({ children }) {
     }
 
     const nextSession = { token: result.token, usuario: result.usuario }
-    guardarSesion(nextSession)
     setSession(nextSession)
     return nextSession.usuario
   }, [])
@@ -71,7 +76,6 @@ export function AuthProvider({ children }) {
         throw new Error('La respuesta de registro no contiene un usuario válido.')
       }
       const nextSession = { token: result.token, usuario: result.usuario }
-      guardarSesion(nextSession)
       setSession(nextSession)
       autenticado = true
     }
@@ -79,19 +83,37 @@ export function AuthProvider({ children }) {
   }, [])
 
   const logout = useCallback(() => {
-    guardarSesion(null)
     setSession(null)
   }, [])
+
+  const actualizarUsuario = useCallback((usuarioActualizado) => {
+    setSession((current) => {
+      if (!current) return current
+      return {
+        ...current,
+        usuario: { ...current.usuario, ...usuarioActualizado },
+      }
+    })
+  }, [])
+
+  const guardarPerfil = useCallback(async (profile) => {
+    const result = await actualizarPerfilApi(profile)
+    const usuarioActualizado = { ...profile, ...(result ?? {}) }
+    actualizarUsuario(usuarioActualizado)
+    return usuarioActualizado
+  }, [actualizarUsuario])
 
   const value = useMemo(() => ({
     usuario: session?.usuario ?? null,
     token: session?.token ?? null,
     cargando: false,
-    esAdmin: session?.usuario?.rol === 'Administrador',
+    esAdmin: session?.usuario?.rol === ROLES.ADMINISTRADOR,
     login,
     registro,
     logout,
-  }), [session, login, registro, logout])
+    actualizarUsuario,
+    guardarPerfil,
+  }), [session, login, registro, logout, actualizarUsuario, guardarPerfil])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

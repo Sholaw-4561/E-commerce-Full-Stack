@@ -8,12 +8,20 @@ function Layout() {
   const { error: errorCarrito, cargarCarrito } = useCarrito()
   const location = useLocation()
 
+  const reintentarCarrito = async () => {
+    try {
+      await cargarCarrito()
+    } catch (error) {
+      console.error('No se pudo reintentar la carga del carrito.', error)
+    }
+  }
+
   return (
     <div className="app">
       <Header />
-      {errorCarrito && location.pathname !== '/carrito' && (
+      {errorCarrito && !['/carrito', '/checkout'].includes(location.pathname) && (
         <div className="contenido-principal">
-          <MensajeError mensaje={errorCarrito} onReintentar={cargarCarrito} />
+          <MensajeError mensaje={errorCarrito} onReintentar={reintentarCarrito} />
         </div>
       )}
       <main className="contenido-principal">
