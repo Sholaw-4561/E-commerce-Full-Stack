@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react'
-import Header from '../Componenets/Header.jsx'
-import Hero from '../Componenets/Hero.jsx'
-import BannerInteractivo from '../Componenets/Banneinteractivo.jsx'
-import ProductCard from '../Componenets/Productcarde.jsx'
-import CarritoView from '../Componenets/CarritoView.jsx'
-import Footer from '../Componenets/footer.jsx'
-import products from '../Data/products.js'
+import Header from './components/Header.jsx'
+import Hero from './components/Hero.jsx'
+import BannerInteractivo from './components/BannerInteractivo.jsx'
+import ProductCard from './components/ProductCard.jsx'
+import CarritoView from './pages/CarritoView.jsx'
+import Footer from './components/Footer.jsx'
+import products from './data/products.js'
 import './App.css'
 
 const formatoMoneda = new Intl.NumberFormat('es-MX', {

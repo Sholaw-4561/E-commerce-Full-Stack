@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import '../BannerInteractivo.css'
+import './BannerInteractivo.css'
 
 // Tiempo entre promociones, expresado en milisegundos (10 000 ms = 10 s).
 const INTERVALO_PROMOCION_MS = 5000

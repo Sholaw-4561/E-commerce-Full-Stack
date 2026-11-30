@@ -1,20 +1,20 @@
 {
   "format": 1,
   "restore": {
-    "C:\\Users\\Andre\\OneDrive\\Documentos\\GitHub\\E-commerce-Full-Stack\\backend\\backend.csproj": {}
+    "C:\\Users\\KingN\\OneDrive\\Escritorio\\DSW\\Proyecto_Final\\E-commerce-Full-Stack\\backend\\backend.csproj": {}
   },
   "projects": {
-    "C:\\Users\\Andre\\OneDrive\\Documentos\\GitHub\\E-commerce-Full-Stack\\backend\\backend.csproj": {
+    "C:\\Users\\KingN\\OneDrive\\Escritorio\\DSW\\Proyecto_Final\\E-commerce-Full-Stack\\backend\\backend.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\Users\\Andre\\OneDrive\\Documentos\\GitHub\\E-commerce-Full-Stack\\backend\\backend.csproj",
+        "projectUniqueName": "C:\\Users\\KingN\\OneDrive\\Escritorio\\DSW\\Proyecto_Final\\E-commerce-Full-Stack\\backend\\backend.csproj",
         "projectName": "backend",
-        "projectPath": "C:\\Users\\Andre\\OneDrive\\Documentos\\GitHub\\E-commerce-Full-Stack\\backend\\backend.csproj",
-        "packagesPath": "C:\\Users\\Andre\\.nuget\\packages\\",
-        "outputPath": "C:\\Users\\Andre\\OneDrive\\Documentos\\GitHub\\E-commerce-Full-Stack\\backend\\obj\\",
+        "projectPath": "C:\\Users\\KingN\\OneDrive\\Escritorio\\DSW\\Proyecto_Final\\E-commerce-Full-Stack\\backend\\backend.csproj",
+        "packagesPath": "C:\\Users\\KingN\\.nuget\\packages\\",
+        "outputPath": "C:\\Users\\KingN\\OneDrive\\Escritorio\\DSW\\Proyecto_Final\\E-commerce-Full-Stack\\backend\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
-          "C:\\Users\\Andre\\AppData\\Roaming\\NuGet\\NuGet.Config"
+          "C:\\Users\\KingN\\AppData\\Roaming\\NuGet\\NuGet.Config"
         ],
         "originalTargetFrameworks": [
           "net10.0"

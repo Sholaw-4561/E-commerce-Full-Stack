@@ -1,3 +1,5 @@
+// TODO: eliminar al conectar con la API
+
 const products = [
   {
     id: 1,
