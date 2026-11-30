@@ -6,9 +6,9 @@ namespace E_Commerce_Full_Stack_main.Services;
 
 public interface IDireccionService
 {
-    List<DireccionRespuestaDto> ObtenerPorUsuarioId(int usuarioId);
-    DireccionRespuestaDto ObtenerPorId(int id, int usuarioId);
-    DireccionRespuestaDto Agregar(int usuarioId, DireccionDto nuevaDireccion);
-    bool Actualizar(int id, int usuarioId, DireccionDto actualizada);
-    bool Eliminar(int id, int usuarioId);
+    Task<List<DireccionRespuestaDto>> ObtenerPorUsuarioIdAsync(int usuarioId);
+    Task<DireccionRespuestaDto> ObtenerPorIdAsync(int id, int usuarioId);
+    Task<DireccionRespuestaDto> AgregarAsync(int usuarioId, DireccionDto nuevaDireccion);
+    Task<bool> ActualizarAsync(int id, int usuarioId, DireccionDto actualizada);
+    Task<bool> EliminarAsync(int id, int usuarioId);
 }

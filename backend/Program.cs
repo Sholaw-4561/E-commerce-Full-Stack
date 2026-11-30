@@ -1,9 +1,21 @@
 using E_Commerce_Full_Stack_main.Repositories;
 using E_Commerce_Full_Stack_main.Services;
 using E_Commerce_Full_Stack_main.Middleware;
+using E_Commerce_Full_Stack_main.Data;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    throw new InvalidOperationException(
+        "Falta ConnectionStrings:DefaultConnection en User Secrets o variables de entorno");
+}
+
+builder.Services.AddDbContext<TiendaDbContext>(options =>
+    options.UseSqlServer(connectionString));
 
 // Add services to the container.
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
@@ -27,13 +39,13 @@ builder.Services.Configure<ApiBehaviorOptions>(options =>
     };
 });
 
-//JSON
-builder.Services.AddScoped<IUsuarioRepository, UsuarioJSONRepository>();
-builder.Services.AddScoped<ICategoriaRepository, CategoriaJSONRepository>();
-builder.Services.AddScoped<IProductoRepository, ProductoJSONRepository>();
-builder.Services.AddScoped<IDireccionRepository, DireccionJSONRepository>();
-builder.Services.AddScoped<ICarritoRepository, CarritoJSONRepository>();
-builder.Services.AddScoped<IPedidoRepository, PedidoJSONRepository>();
+builder.Services.AddScoped<IUsuarioRepository, UsuarioRepository>();
+builder.Services.AddScoped<ICategoriaRepository, CategoriaRepository>();
+builder.Services.AddScoped<IProductoRepository, ProductoRepository>();
+builder.Services.AddScoped<IDireccionRepository, DireccionRepository>();
+builder.Services.AddScoped<ICarritoRepository, CarritoRepository>();
+builder.Services.AddScoped<IPedidoRepository, PedidoRepository>();
+builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 
 builder.Services.AddScoped<IUsuarioService, UsuarioService>();
 builder.Services.AddScoped<ICategoriaService, CategoriaService>();

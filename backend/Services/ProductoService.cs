@@ -1,7 +1,7 @@
+using E_Commerce_Full_Stack_main.Dtos;
+using E_Commerce_Full_Stack_main.Exceptions;
 using E_Commerce_Full_Stack_main.Models;
 using E_Commerce_Full_Stack_main.Repositories;
-using E_Commerce_Full_Stack_main.Exceptions;
-using E_Commerce_Full_Stack_main.Dtos;
 
 namespace E_Commerce_Full_Stack_main.Services;
 
@@ -9,101 +9,133 @@ public class ProductoService : IProductoService
 {
     private readonly IProductoRepository _repository;
     private readonly ICategoriaRepository _categoriaRepository;
+    private readonly IUnitOfWork _unitOfWork;
 
-    public ProductoService(IProductoRepository repository, ICategoriaRepository categoriaRepository)
+    public ProductoService(
+        IProductoRepository repository,
+        ICategoriaRepository categoriaRepository,
+        IUnitOfWork unitOfWork)
     {
         _repository = repository;
         _categoriaRepository = categoriaRepository;
+        _unitOfWork = unitOfWork;
+    }
+
+    public async Task<List<ProductoRespuestaDto>> ObtenerTodosAsync(
+        int? categoriaId = null,
+        string? buscar = null,
+        bool incluirInactivos = false)
+    {
+        var productos = await _repository.ObtenerTodosAsync(categoriaId, buscar, incluirInactivos);
+        return productos.Select(Mapear).ToList();
+    }
+
+    public async Task<ProductoRespuestaDto?> ObtenerPorIdAsync(int id, bool incluirInactivos = false)
+    {
+        var producto = await _repository.ObtenerPorIdAsync(id, incluirInactivos);
+        return producto is null ? null : Mapear(producto);
+    }
+
+    public async Task<ProductoRespuestaDto> AgregarAsync(ProductoDto dto)
+    {
+        var categoria = await _categoriaRepository.ObtenerPorIdAsync(dto.CategoriaId);
+        if (categoria is null)
+        {
+            throw new ValidacionException("La categoría no existe");
+        }
+        if (!categoria.Activa)
+        {
+            throw new ValidacionException("No se puede agregar un producto a una categoría inactiva");
+        }
+
+        var producto = CrearProducto(dto, categoria);
+        producto.FechaAlta = DateTime.UtcNow;
+        Validar(producto);
+
+        await _repository.AgregarAsync(producto);
+        await _unitOfWork.GuardarCambiosAsync();
+        return Mapear(producto, categoria.Nombre);
+    }
+
+    public async Task<bool> ActualizarAsync(int id, ProductoDto dto)
+    {
+        var existente = await _repository.ObtenerPorIdAsync(id, incluirInactivos: true);
+        if (existente is null)
+        {
+            return false;
+        }
+
+        var categoria = await _categoriaRepository.ObtenerPorIdAsync(dto.CategoriaId);
+        if (categoria is null)
+        {
+            throw new ValidacionException("La categoría no existe");
+        }
+        if (!categoria.Activa && dto.Activo)
+        {
+            throw new ValidacionException("No se puede activar un producto en una categoría inactiva");
+        }
+
+        var actualizado = CrearProducto(dto, categoria);
+        actualizado.FechaAlta = existente.FechaAlta;
+        Validar(actualizado);
+
+        await _repository.ActualizarAsync(id, actualizado);
+        await _unitOfWork.GuardarCambiosAsync();
+        return true;
+    }
+
+    public async Task<bool> EliminarAsync(int id)
+    {
+        if (!await _repository.EliminarAsync(id))
+        {
+            return false;
+        }
+
+        await _unitOfWork.GuardarCambiosAsync();
+        return true;
+    }
+
+    private static Producto CrearProducto(ProductoDto dto, Categoria categoria)
+    {
+        return new Producto
+        {
+            Nombre = dto.Nombre,
+            Descripcion = dto.Descripcion,
+            Precio = dto.Precio,
+            Stock = dto.Stock,
+            ImagenUrl = dto.ImagenUrl,
+            CategoriaId = dto.CategoriaId,
+            Activo = dto.Activo
+        };
     }
 
     private static void Validar(Producto producto)
     {
         if (string.IsNullOrWhiteSpace(producto.Nombre))
+        {
             throw new ValidacionException("El nombre del producto no puede estar vacío");
+        }
         if (producto.Precio <= 0)
+        {
             throw new ValidacionException("El precio debe ser mayor que 0");
+        }
         if (producto.Stock < 0)
+        {
             throw new ValidacionException("El stock no puede ser negativo");
+        }
         if (producto.CategoriaId <= 0)
+        {
             throw new ValidacionException("La categoría es obligatoria");
-    }
-
-    public List<ProductoRespuestaDto> ObtenerTodos(int? categoriaId = null, string? buscar = null, bool incluirInactivos = false)
-    {
-        var productos = _repository.ObtenerTodos(categoriaId, buscar);
-
-        if (!incluirInactivos)
-        {
-            productos = productos.Where(p => p.Activo).ToList();
         }
-
-        return productos.Select(Mapear).ToList();
     }
 
-    public ProductoRespuestaDto? ObtenerPorId(int id)
+    private static ProductoRespuestaDto Mapear(Producto producto)
     {
-        var producto = _repository.ObtenerPorId(id);
-        return producto == null ? null : Mapear(producto);
+        return Mapear(producto, producto.Categoria.Nombre);
     }
 
-    public ProductoRespuestaDto Agregar(ProductoDto dto)
+    private static ProductoRespuestaDto Mapear(Producto producto, string categoriaNombre)
     {
-        var nuevoProducto = new Producto
-        {
-            Nombre = dto.Nombre,
-            Descripcion = dto.Descripcion,
-            Precio = dto.Precio,
-            Stock = dto.Stock,
-            ImagenUrl = dto.ImagenUrl,
-            CategoriaId = dto.CategoriaId,
-            Activo = dto.Activo
-        };
-        Validar(nuevoProducto);
-        var categoria = _categoriaRepository.ObtenerPorId(nuevoProducto.CategoriaId);
-        if (categoria == null)
-            throw new ValidacionException("La categoría no existe");
-        if (!categoria.Activa)
-            throw new ValidacionException("No se puede agregar un producto a una categoría inactiva");
-        if (nuevoProducto.Activo && !categoria.Activa)
-            throw new ValidacionException("No se puede activar un producto en una categoría inactiva");
-
-        if (nuevoProducto.FechaAlta == default)
-        {
-            nuevoProducto.FechaAlta = DateTime.Now;
-        }
-
-        return Mapear(_repository.Agregar(nuevoProducto));
-    }
-
-    public bool Actualizar(int id, ProductoDto dto)
-    {
-        var actualizado = new Producto
-        {
-            Nombre = dto.Nombre,
-            Descripcion = dto.Descripcion,
-            Precio = dto.Precio,
-            Stock = dto.Stock,
-            ImagenUrl = dto.ImagenUrl,
-            CategoriaId = dto.CategoriaId,
-            Activo = dto.Activo
-        };
-        Validar(actualizado);
-        var categoria = _categoriaRepository.ObtenerPorId(actualizado.CategoriaId);
-        if (categoria == null)
-            throw new ValidacionException("La categoría no existe");
-        if (!categoria.Activa && actualizado.Activo)
-            throw new ValidacionException("No se puede activar un producto en una categoría inactiva");
-        return _repository.Actualizar(id, actualizado);
-    }
-
-    public bool Eliminar(int id)
-    {
-        return _repository.Eliminar(id);
-    }
-
-    private ProductoRespuestaDto Mapear(Producto producto)
-    {
-        var categoria = _categoriaRepository.ObtenerPorId(producto.CategoriaId);
         return new ProductoRespuestaDto
         {
             Id = producto.Id,
@@ -113,7 +145,7 @@ public class ProductoService : IProductoService
             Stock = producto.Stock,
             ImagenUrl = producto.ImagenUrl,
             CategoriaId = producto.CategoriaId,
-            CategoriaNombre = categoria?.Nombre ?? "",
+            CategoriaNombre = categoriaNombre,
             Activo = producto.Activo,
             FechaAlta = producto.FechaAlta
         };

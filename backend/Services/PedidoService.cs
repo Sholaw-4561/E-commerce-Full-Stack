@@ -1,8 +1,8 @@
-using E_Commerce_Full_Stack_main.Models;
-using E_Commerce_Full_Stack_main.Repositories;
-using E_Commerce_Full_Stack_main.Exceptions;
 using E_Commerce_Full_Stack_main.Constantes;
 using E_Commerce_Full_Stack_main.Dtos;
+using E_Commerce_Full_Stack_main.Exceptions;
+using E_Commerce_Full_Stack_main.Models;
+using E_Commerce_Full_Stack_main.Repositories;
 
 namespace E_Commerce_Full_Stack_main.Services;
 
@@ -12,236 +12,263 @@ public class PedidoService : IPedidoService
     private readonly ICarritoRepository _carritoRepository;
     private readonly IProductoRepository _productoRepository;
     private readonly IDireccionRepository _direccionRepository;
-    private readonly IUsuarioRepository _usuarioRepository;
+    private readonly IUnitOfWork _unitOfWork;
 
     public PedidoService(
         IPedidoRepository pedidoRepository,
         ICarritoRepository carritoRepository,
         IProductoRepository productoRepository,
         IDireccionRepository direccionRepository,
-        IUsuarioRepository usuarioRepository)
+        IUnitOfWork unitOfWork)
     {
         _pedidoRepository = pedidoRepository;
         _carritoRepository = carritoRepository;
         _productoRepository = productoRepository;
         _direccionRepository = direccionRepository;
-        _usuarioRepository = usuarioRepository;
+        _unitOfWork = unitOfWork;
     }
 
-    public List<PedidoAdminRespuestaDto> ObtenerTodos(string? estado = null)
+    public async Task<List<PedidoAdminRespuestaDto>> ObtenerTodosAsync(string? estado = null)
     {
-        if (!string.IsNullOrWhiteSpace(estado))
+        string? estadoCanonico = string.IsNullOrWhiteSpace(estado) ? null : ObtenerEstadoCanonico(estado);
+        var pedidos = await _pedidoRepository.ObtenerTodosAsync(estadoCanonico);
+        return pedidos.Select(MapearAdmin).ToList();
+    }
+
+    public async Task<List<PedidoRespuestaDto>> ObtenerPorUsuarioIdAsync(int usuarioId)
+    {
+        ValidarUsuario(usuarioId);
+        var pedidos = await _pedidoRepository.ObtenerPorUsuarioIdAsync(usuarioId);
+        return pedidos.Select(Mapear).ToList();
+    }
+
+    public async Task<PedidoRespuestaDto?> ObtenerPorIdAsync(int id, int? usuarioId = null)
+    {
+        var pedido = await _pedidoRepository.ObtenerPorIdAsync(id);
+        if (pedido is null || (usuarioId.HasValue && pedido.UsuarioId != usuarioId.Value))
         {
-            var estadosValidos = new[] { EstadosPedido.Pendiente, EstadosPedido.Pagado, EstadosPedido.Enviado, EstadosPedido.Entregado, EstadosPedido.Cancelado };
-            if (!estadosValidos.Contains(estado, StringComparer.OrdinalIgnoreCase))
-                throw new ValidacionException("El estado del pedido no es válido");
+            throw new NoEncontradoException("El pedido no existe");
         }
-        return _pedidoRepository.ObtenerTodos(estado).Select(p => MapearAdmin(p)).ToList();
-    }
 
-    public List<PedidoRespuestaDto> ObtenerPorUsuarioId(int usuarioId)
-    {
-        if (usuarioId <= 0)
-            throw new ValidacionException("El usuario es obligatorio");
-
-        return _pedidoRepository.ObtenerPorUsuarioId(usuarioId).Select(Mapear).ToList();
-    }
-
-    public PedidoRespuestaDto? ObtenerPorId(int id, int? usuarioId = null)
-    {
-        var pedido = _pedidoRepository.ObtenerPorId(id);
-        if (pedido == null)
-            throw new NoEncontradoException("El pedido no existe");
-        if (usuarioId.HasValue && pedido.UsuarioId != usuarioId.Value)
-            throw new NoEncontradoException("El pedido no existe");
         return Mapear(pedido);
     }
 
-    public PedidoRespuestaDto CrearDesdeCarrito(int usuarioId, int direccionId, string metodoPago)
+    public async Task<PedidoRespuestaDto> CrearDesdeCarritoAsync(int usuarioId, int direccionId, string metodoPago)
     {
-        if (usuarioId <= 0)
-            throw new ValidacionException("El usuario es obligatorio");
+        ValidarUsuario(usuarioId);
         if (direccionId <= 0)
+        {
             throw new ValidacionException("La dirección es obligatoria");
+        }
         if (metodoPago is not ("Tarjeta" or "Transferencia" or "ContraEntrega"))
+        {
             throw new ValidacionException("El método de pago no es válido");
+        }
 
-        var direccion = _direccionRepository.ObtenerPorId(direccionId);
-        if (direccion == null || direccion.UsuarioId != usuarioId)
+        var direccion = await _direccionRepository.ObtenerPorIdAsync(direccionId);
+        if (direccion is null || direccion.UsuarioId != usuarioId)
+        {
             throw new NoEncontradoException("La dirección seleccionada no existe");
+        }
 
-        var carrito = _carritoRepository.ObtenerPorUsuarioId(usuarioId);
-        if (carrito.Detalles.Count == 0)
+        var carrito = await _carritoRepository.ObtenerPorUsuarioIdAsync(usuarioId);
+        if (carrito.Items.Count == 0)
+        {
             throw new ValidacionException("El carrito está vacío");
+        }
 
         var detallesPedido = new List<DetallePedido>();
+        var productos = new List<Producto>();
         decimal subtotal = 0;
 
-        foreach (var item in carrito.Detalles)
+        foreach (var item in carrito.Items)
         {
-            var producto = _productoRepository.ObtenerPorId(item.ProductoId);
-            if (producto == null)
+            var producto = await _productoRepository.ObtenerPorIdAsync(item.ProductoId, incluirInactivos: true);
+            if (producto is null)
+            {
                 throw new ValidacionException($"El producto con id {item.ProductoId} no existe");
+            }
             if (!producto.Activo || producto.Stock < item.Cantidad)
+            {
                 throw new ValidacionException($"Stock insuficiente o producto inactivo: {producto.Nombre}");
+            }
 
-            decimal precioUnitario = (decimal)producto.Precio;
-            decimal subtotalDetalle = precioUnitario * item.Cantidad;
+            decimal subtotalDetalle = producto.Precio * item.Cantidad;
             subtotal += subtotalDetalle;
-
+            productos.Add(producto);
             detallesPedido.Add(new DetallePedido
             {
                 ProductoId = producto.Id,
                 Cantidad = item.Cantidad,
-                PrecioUnitario = precioUnitario,
+                PrecioUnitario = producto.Precio,
                 Subtotal = subtotalDetalle
             });
         }
 
         decimal costoEnvio = subtotal < 999m ? 99m : 0m;
-        decimal total = subtotal + costoEnvio;
+        var ahora = DateTime.UtcNow;
+        string folio = await CrearFolioDisponibleAsync(ahora);
 
-        string folio;
-        do
-        {
-            string aleatorio = Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
-            folio = $"PED-{DateTime.Now:yyyyMMdd}-{aleatorio}";
-        }
-        while (_pedidoRepository.ObtenerTodos().Any(p => p.Folio == folio));
-
-        var nuevoPedido = new Pedido
+        var pedido = new Pedido
         {
             Folio = folio,
             UsuarioId = usuarioId,
             DireccionId = direccionId,
-            Fecha = DateTime.Now,
+            Fecha = ahora,
             Subtotal = subtotal,
             CostoEnvio = costoEnvio,
-            Total = total,
+            Total = subtotal + costoEnvio,
             MetodoPago = metodoPago,
             Estado = EstadosPedido.Pendiente,
             Detalles = detallesPedido
         };
 
-        // TODO Fase 7: sustituir estas escrituras por una transacción de base de datos.
-        var pedidoCreado = _pedidoRepository.Agregar(nuevoPedido);
-
-        foreach (var item in carrito.Detalles)
+        await _pedidoRepository.AgregarAsync(pedido);
+        foreach (var producto in productos)
         {
-            var producto = _productoRepository.ObtenerPorId(item.ProductoId)!;
-            producto.Stock -= item.Cantidad;
-            _productoRepository.Actualizar(producto.Id, producto);
+            var cantidad = carrito.Items.Single(item => item.ProductoId == producto.Id).Cantidad;
+            producto.Stock -= cantidad;
+            await _productoRepository.ActualizarAsync(producto.Id, producto);
         }
-        _carritoRepository.VaciarCarrito(usuarioId);
 
-        return Mapear(pedidoCreado);
-    }
-
-    public bool CancelarPedido(int pedidoId, int usuarioId)
-    {
-        var pedido = _pedidoRepository.ObtenerPorId(pedidoId);
-        if (pedido == null || pedido.UsuarioId != usuarioId)
-            throw new NoEncontradoException("El pedido no existe");
-
-        if (!pedido.Estado.Equals(EstadosPedido.Pendiente, StringComparison.OrdinalIgnoreCase))
-            throw new ConflictoException("Solo se pueden cancelar pedidos en estado Pendiente");
-
-        DevolverStock(pedido);
-        return _pedidoRepository.ActualizarEstado(pedidoId, EstadosPedido.Cancelado);
-    }
-
-    public bool ActualizarEstado(int pedidoId, string nuevoEstado)
-    {
-        var estadosValidos = new[] { EstadosPedido.Pendiente, EstadosPedido.Pagado, EstadosPedido.Enviado, EstadosPedido.Entregado, EstadosPedido.Cancelado };
-        if (!estadosValidos.Contains(nuevoEstado, StringComparer.OrdinalIgnoreCase))
-            throw new ValidacionException("El estado del pedido no es válido");
-
-        var pedido = _pedidoRepository.ObtenerPorId(pedidoId);
-        if (pedido == null)
-            throw new NoEncontradoException("El pedido no existe");
-
-        var transiciones = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
+        if (!await _carritoRepository.VaciarCarritoAsync(usuarioId))
         {
-            [EstadosPedido.Pendiente] = new[] { EstadosPedido.Pagado, EstadosPedido.Cancelado },
-            [EstadosPedido.Pagado] = new[] { EstadosPedido.Enviado, EstadosPedido.Cancelado },
-            [EstadosPedido.Enviado] = new[] { EstadosPedido.Entregado },
-            [EstadosPedido.Entregado] = Array.Empty<string>(),
-            [EstadosPedido.Cancelado] = Array.Empty<string>()
+            throw new InvalidOperationException("No se pudo vaciar el carrito durante el checkout");
+        }
+
+        await _unitOfWork.GuardarCambiosAsync();
+
+        var pedidoGuardado = await _pedidoRepository.ObtenerPorIdAsync(pedido.Id)
+            ?? throw new InvalidOperationException("No se encontró el pedido recién creado");
+        return Mapear(pedidoGuardado);
+    }
+
+    public async Task<bool> CancelarPedidoAsync(int pedidoId, int usuarioId)
+    {
+        var pedido = await _pedidoRepository.ObtenerPorIdAsync(pedidoId);
+        if (pedido is null || pedido.UsuarioId != usuarioId)
+        {
+            throw new NoEncontradoException("El pedido no existe");
+        }
+        if (!pedido.Estado.Equals(EstadosPedido.Pendiente, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ConflictoException("Solo se pueden cancelar pedidos en estado Pendiente");
+        }
+
+        await DevolverStockAsync(pedido);
+        await _pedidoRepository.ActualizarEstadoAsync(pedidoId, EstadosPedido.Cancelado);
+        await _unitOfWork.GuardarCambiosAsync();
+        return true;
+    }
+
+    public async Task<bool> ActualizarEstadoAsync(int pedidoId, string nuevoEstado)
+    {
+        string destino = ObtenerEstadoCanonico(nuevoEstado);
+        var pedido = await _pedidoRepository.ObtenerPorIdAsync(pedidoId);
+        if (pedido is null)
+        {
+            throw new NoEncontradoException("El pedido no existe");
+        }
+
+        var destinos = pedido.Estado switch
+        {
+            EstadosPedido.Pendiente => new[] { EstadosPedido.Pagado, EstadosPedido.Cancelado },
+            EstadosPedido.Pagado => new[] { EstadosPedido.Enviado, EstadosPedido.Cancelado },
+            EstadosPedido.Enviado => new[] { EstadosPedido.Entregado },
+            EstadosPedido.Entregado => Array.Empty<string>(),
+            EstadosPedido.Cancelado => Array.Empty<string>(),
+            _ => Array.Empty<string>()
         };
 
-        if (!transiciones.TryGetValue(pedido.Estado, out var destinos) ||
-            !destinos.Contains(nuevoEstado, StringComparer.OrdinalIgnoreCase))
-            throw new ConflictoException($"No se puede pasar de {pedido.Estado} a {nuevoEstado}");
-
-        bool vaACancelarse = nuevoEstado.Equals(EstadosPedido.Cancelado, StringComparison.OrdinalIgnoreCase);
-        if (vaACancelarse)
+        if (!destinos.Contains(destino, StringComparer.OrdinalIgnoreCase))
         {
-            DevolverStock(pedido);
+            throw new ConflictoException($"No se puede pasar de {pedido.Estado} a {destino}");
         }
 
-        return _pedidoRepository.ActualizarEstado(pedidoId, nuevoEstado);
+        if (destino == EstadosPedido.Cancelado)
+        {
+            await DevolverStockAsync(pedido);
+        }
+
+        await _pedidoRepository.ActualizarEstadoAsync(pedidoId, destino);
+        await _unitOfWork.GuardarCambiosAsync();
+        return true;
     }
 
-    public ResumenAdminRespuestaDto ObtenerResumenAdmin()
+    public async Task<ResumenAdminRespuestaDto> ObtenerResumenAdminAsync()
     {
-        var pedidos = _pedidoRepository.ObtenerTodos();
-        int totalPedidos = pedidos.Count;
+        var pedidos = await _pedidoRepository.ObtenerTodosAsync();
+        var productosStockBajo = await _productoRepository.ObtenerStockBajoAsync(5);
 
         decimal ventasTotales = pedidos
-            .Where(p => p.Estado.Equals(EstadosPedido.Pagado, StringComparison.OrdinalIgnoreCase)
-                || p.Estado.Equals(EstadosPedido.Enviado, StringComparison.OrdinalIgnoreCase)
-                || p.Estado.Equals(EstadosPedido.Entregado, StringComparison.OrdinalIgnoreCase))
-            .Sum(p => p.Total);
-
-        var productosStockBajo = _productoRepository
-            .ObtenerTodos()
-            .Where(p => p.Activo && p.Stock <= 5)
-            .ToList();
+            .Where(pedido => pedido.Estado.Equals(EstadosPedido.Pagado, StringComparison.OrdinalIgnoreCase)
+                || pedido.Estado.Equals(EstadosPedido.Enviado, StringComparison.OrdinalIgnoreCase)
+                || pedido.Estado.Equals(EstadosPedido.Entregado, StringComparison.OrdinalIgnoreCase))
+            .Sum(pedido => pedido.Total);
 
         return new ResumenAdminRespuestaDto
         {
-            TotalPedidos = totalPedidos,
+            TotalPedidos = pedidos.Count,
             VentasTotales = ventasTotales,
-            ProductosStockBajo = productosStockBajo.Select(p => new ProductoStockBajoRespuestaDto
+            ProductosStockBajo = productosStockBajo.Select(producto => new ProductoStockBajoRespuestaDto
             {
-                Id = p.Id,
-                Nombre = p.Nombre,
-                Stock = p.Stock
+                Id = producto.Id,
+                Nombre = producto.Nombre,
+                Stock = producto.Stock
             }).ToList()
         };
     }
 
-    private PedidoRespuestaDto Mapear(Pedido pedido)
+    private async Task DevolverStockAsync(Pedido pedido)
     {
-        var direccion = _direccionRepository.ObtenerPorId(pedido.DireccionId);
-        var direccionDto = direccion == null
-            ? new PedidoDireccionRespuestaDto { Id = pedido.DireccionId }
-            : new PedidoDireccionRespuestaDto
-            {
-                Id = pedido.DireccionId,
-                Calle = direccion.Calle,
-                NumeroExterior = direccion.NumeroExterior,
-                NumeroInterior = direccion.NumeroInterior,
-                Colonia = direccion.Colonia,
-                Ciudad = direccion.Ciudad,
-                Estado = direccion.Estado,
-                CodigoPostal = direccion.CodigoPostal,
-                Referencias = direccion.Referencias
-            };
-
-        var detalles = pedido.Detalles.Select(detalle =>
+        foreach (var detalle in pedido.Detalles)
         {
-            var producto = _productoRepository.ObtenerPorId(detalle.ProductoId);
-            return new PedidoDetalleRespuestaDto
-            {
-                ProductoId = detalle.ProductoId,
-                Nombre = producto?.Nombre ?? "",
-                Cantidad = detalle.Cantidad,
-                PrecioUnitario = detalle.PrecioUnitario,
-                Subtotal = detalle.Subtotal
-            };
-        }).ToList();
+            var producto = await _productoRepository.ObtenerPorIdAsync(detalle.ProductoId, incluirInactivos: true)
+                ?? throw new InvalidOperationException("No se encontró un producto asociado al pedido");
+            producto.Stock += detalle.Cantidad;
+            await _productoRepository.ActualizarAsync(producto.Id, producto);
+        }
+    }
 
+    private async Task<string> CrearFolioDisponibleAsync(DateTime fecha)
+    {
+        string folio;
+        do
+        {
+            string aleatorio = Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
+            folio = $"PED-{fecha:yyyyMMdd}-{aleatorio}";
+        }
+        while (await _pedidoRepository.ExisteFolioAsync(folio));
+
+        return folio;
+    }
+
+    private static string ObtenerEstadoCanonico(string estado)
+    {
+        var estados = new[]
+        {
+            EstadosPedido.Pendiente,
+            EstadosPedido.Pagado,
+            EstadosPedido.Enviado,
+            EstadosPedido.Entregado,
+            EstadosPedido.Cancelado
+        };
+
+        return estados.FirstOrDefault(valor => valor.Equals(estado, StringComparison.OrdinalIgnoreCase))
+            ?? throw new ValidacionException("El estado del pedido no es válido");
+    }
+
+    private static void ValidarUsuario(int usuarioId)
+    {
+        if (usuarioId <= 0)
+        {
+            throw new ValidacionException("El usuario es obligatorio");
+        }
+    }
+
+    private static PedidoRespuestaDto Mapear(Pedido pedido)
+    {
+        var direccion = pedido.Direccion;
         return new PedidoRespuestaDto
         {
             Id = pedido.Id,
@@ -252,15 +279,32 @@ public class PedidoService : IPedidoService
             Total = pedido.Total,
             MetodoPago = pedido.MetodoPago,
             Estado = pedido.Estado,
-            Direccion = direccionDto,
-            Detalles = detalles
+            Direccion = new PedidoDireccionRespuestaDto
+            {
+                Id = direccion.Id,
+                Calle = direccion.Calle,
+                NumeroExterior = direccion.NumeroExterior,
+                NumeroInterior = direccion.NumeroInterior,
+                Colonia = direccion.Colonia,
+                Ciudad = direccion.Ciudad,
+                Estado = direccion.Estado,
+                CodigoPostal = direccion.CodigoPostal,
+                Referencias = direccion.Referencias
+            },
+            Detalles = pedido.Detalles.Select(detalle => new PedidoDetalleRespuestaDto
+            {
+                ProductoId = detalle.ProductoId,
+                Nombre = detalle.Producto.Nombre,
+                Cantidad = detalle.Cantidad,
+                PrecioUnitario = detalle.PrecioUnitario,
+                Subtotal = detalle.Subtotal
+            }).ToList()
         };
     }
 
-    private PedidoAdminRespuestaDto MapearAdmin(Pedido pedido)
+    private static PedidoAdminRespuestaDto MapearAdmin(Pedido pedido)
     {
         var pedidoDto = Mapear(pedido);
-        var usuario = _usuarioRepository.ObtenerPorId(pedido.UsuarioId);
         return new PedidoAdminRespuestaDto
         {
             Id = pedidoDto.Id,
@@ -273,28 +317,13 @@ public class PedidoService : IPedidoService
             Estado = pedidoDto.Estado,
             Direccion = pedidoDto.Direccion,
             Detalles = pedidoDto.Detalles,
-            Cliente = usuario == null
-                ? new PedidoClienteRespuestaDto()
-                : new PedidoClienteRespuestaDto
-                {
-                    Id = usuario.Id,
-                    Nombre = usuario.Nombre,
-                    Apellidos = usuario.Apellidos,
-                    Email = usuario.Email
-                }
-        };
-    }
-
-    private void DevolverStock(Pedido pedido)
-    {
-        foreach (var detalle in pedido.Detalles)
-        {
-            var producto = _productoRepository.ObtenerPorId(detalle.ProductoId);
-            if (producto != null)
+            Cliente = new PedidoClienteRespuestaDto
             {
-                producto.Stock += detalle.Cantidad;
-                _productoRepository.Actualizar(producto.Id, producto);
+                Id = pedido.Usuario.Id,
+                Nombre = pedido.Usuario.Nombre,
+                Apellidos = pedido.Usuario.Apellidos,
+                Email = pedido.Usuario.Email
             }
-        }
+        };
     }
 }

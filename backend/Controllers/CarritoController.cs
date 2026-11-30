@@ -20,29 +20,29 @@ public class CarritoController : ControllerBase
     [HttpGet]
     [ProducesResponseType(typeof(CarritoRespuestaDto), 200)]
     [ProducesResponseType(400)]
-    public IActionResult ObtenerCarrito([FromQuery] int usuarioId)
+    public async Task<IActionResult> ObtenerCarrito([FromQuery] int usuarioId)
     {
-        return Ok(_service.ObtenerPorUsuarioId(usuarioId));
+        return Ok(await _service.ObtenerPorUsuarioIdAsync(usuarioId));
     }
 
     // POST: api/carrito/items
     [HttpPost("items")]
     [ProducesResponseType(typeof(CarritoRespuestaDto), 201)]
     [ProducesResponseType(400)]
-    public IActionResult AgregarItem([FromBody] AgregarItemCarritoDto dto)
+    public async Task<IActionResult> AgregarItem([FromBody] AgregarItemCarritoDto dto)
     {
-        var carrito = _service.AgregarItem(dto.UsuarioId, dto.ProductoId, dto.Cantidad);
+        var carrito = await _service.AgregarItemAsync(dto.UsuarioId, dto.ProductoId, dto.Cantidad);
         return StatusCode(StatusCodes.Status201Created, carrito);
     }
 
     // PUT: api/carrito/items/5
     [HttpPut("items/{detalleId:int}")]
-    [ProducesResponseType(204)]
+    [ProducesResponseType(200)]
     [ProducesResponseType(404)]
     [ProducesResponseType(400)]
-    public IActionResult ActualizarCantidad(int detalleId, [FromBody] ActualizarCantidadCarritoDto dto)
+    public async Task<IActionResult> ActualizarCantidad(int detalleId, [FromBody] ActualizarCantidadCarritoDto dto)
     {
-        return Ok(_service.ActualizarCantidad(dto.UsuarioId, detalleId, dto.Cantidad));
+        return Ok(await _service.ActualizarCantidadAsync(dto.UsuarioId, detalleId, dto.Cantidad));
     }
 
     // DELETE: api/carrito/items/5?usuarioId=1
@@ -50,9 +50,9 @@ public class CarritoController : ControllerBase
     [ProducesResponseType(204)]
     [ProducesResponseType(404)]
     [ProducesResponseType(400)]
-    public IActionResult EliminarItem(int detalleId, [FromQuery] int usuarioId)
+    public async Task<IActionResult> EliminarItem(int detalleId, [FromQuery] int usuarioId)
     {
-        if (!_service.EliminarItem(usuarioId, detalleId))
+        if (!await _service.EliminarItemAsync(usuarioId, detalleId))
         {
             throw new NoEncontradoException("El artículo del carrito no existe");
         }

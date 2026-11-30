@@ -21,18 +21,18 @@ public class CategoriasController : ControllerBase
     [HttpGet]
     [ProducesResponseType(typeof(List<CategoriaRespuestaDto>), 200)]
     // TODO Fase 6: incluirInactivas solo podrá usarlo un Administrador.
-    public IActionResult ObtenerTodas([FromQuery] bool incluirInactivas = false)
+    public async Task<IActionResult> ObtenerTodas([FromQuery] bool incluirInactivas = false)
     {
-        return Ok(_service.ObtenerTodas(incluirInactivas));
+        return Ok(await _service.ObtenerTodasAsync(incluirInactivas));
     }
 
     // GET: api/categorias/5
     [HttpGet("{id:int}")]
     [ProducesResponseType(typeof(CategoriaRespuestaDto), 200)]
     [ProducesResponseType(404)]
-    public IActionResult ObtenerPorId(int id)
+    public async Task<IActionResult> ObtenerPorId(int id)
     {
-        var categoria = _service.ObtenerPorId(id);
+        var categoria = await _service.ObtenerPorIdAsync(id);
         if (categoria == null)
         {
             throw new NoEncontradoException("La categoría no existe");
@@ -44,9 +44,9 @@ public class CategoriasController : ControllerBase
     [HttpPost]
     [ProducesResponseType(typeof(CategoriaRespuestaDto), 201)]
     [ProducesResponseType(400)]
-    public IActionResult Agregar([FromBody] CategoriaDto dto)
+    public async Task<IActionResult> Agregar([FromBody] CategoriaDto dto)
     {
-        var creada = _service.Agregar(dto);
+        var creada = await _service.AgregarAsync(dto);
         return CreatedAtAction(nameof(ObtenerPorId), new { id = creada.Id }, creada);
     }
 
@@ -55,22 +55,22 @@ public class CategoriasController : ControllerBase
     [ProducesResponseType(typeof(CategoriaRespuestaDto), 200)]
     [ProducesResponseType(404)]
     [ProducesResponseType(400)]
-    public IActionResult Actualizar(int id, [FromBody] CategoriaDto dto)
+    public async Task<IActionResult> Actualizar(int id, [FromBody] CategoriaDto dto)
     {
-        if (!_service.Actualizar(id, dto))
+        if (!await _service.ActualizarAsync(id, dto))
         {
             throw new NoEncontradoException("La categoría no existe");
         }
-        return Ok(_service.ObtenerPorId(id));
+        return Ok(await _service.ObtenerPorIdAsync(id));
     }
 
     // DELETE: api/categorias/5
     [HttpDelete("{id:int}")]
     [ProducesResponseType(204)]
     [ProducesResponseType(404)]
-    public IActionResult Eliminar(int id)
+    public async Task<IActionResult> Eliminar(int id)
     {
-        if (!_service.Eliminar(id))
+        if (!await _service.EliminarAsync(id))
         {
             throw new NoEncontradoException("La categoría no existe");
         }

@@ -4,9 +4,10 @@ namespace E_Commerce_Full_Stack_main.Repositories;
 
 public interface IPedidoRepository
 {
-    List<Pedido> ObtenerTodos(string? estado = null);
-    List<Pedido> ObtenerPorUsuarioId(int usuarioId);
-    Pedido? ObtenerPorId(int id);
-    Pedido Agregar(Pedido nuevo);
-    bool ActualizarEstado(int id, string nuevoEstado);
+    Task<List<Pedido>> ObtenerTodosAsync(string? estado = null);
+    Task<List<Pedido>> ObtenerPorUsuarioIdAsync(int usuarioId);
+    Task<Pedido?> ObtenerPorIdAsync(int id);
+    Task<bool> ExisteFolioAsync(string folio);
+    Task AgregarAsync(Pedido nuevo);
+    Task ActualizarEstadoAsync(int id, string nuevoEstado);
 }

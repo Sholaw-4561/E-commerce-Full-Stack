@@ -1,102 +1,74 @@
-using E_Commerce_Full_Stack_main.Models;
-using E_Commerce_Full_Stack_main.Repositories;
-using E_Commerce_Full_Stack_main.Exceptions;
+using System.Security.Cryptography;
 using E_Commerce_Full_Stack_main.Constantes;
 using E_Commerce_Full_Stack_main.Dtos;
-using System.Security.Cryptography;
+using E_Commerce_Full_Stack_main.Exceptions;
+using E_Commerce_Full_Stack_main.Models;
+using E_Commerce_Full_Stack_main.Repositories;
 
 namespace E_Commerce_Full_Stack_main.Services;
 
 public class UsuarioService : IUsuarioService
 {
     private readonly IUsuarioRepository _repository;
+    private readonly IUnitOfWork _unitOfWork;
 
-    public UsuarioService(IUsuarioRepository repository)
+    public UsuarioService(IUsuarioRepository repository, IUnitOfWork unitOfWork)
     {
         _repository = repository;
+        _unitOfWork = unitOfWork;
     }
 
-    private static void ValidarDatosBasicos(Usuario usuario)
+    public async Task<UsuarioRespuestaDto?> ObtenerPorIdAsync(int id)
     {
-        if (string.IsNullOrWhiteSpace(usuario.Nombre))
-            throw new ValidacionException("El nombre es obligatorio");
-        if (string.IsNullOrWhiteSpace(usuario.Apellidos))
-            throw new ValidacionException("Los apellidos son obligatorios");
-        if (string.IsNullOrWhiteSpace(usuario.Email) || !usuario.Email.Contains('@'))
-            throw new ValidacionException("El correo electrónico no es válido");
-        if (string.IsNullOrWhiteSpace(usuario.Telefono))
-            throw new ValidacionException("El teléfono es obligatorio");
+        var usuario = await _repository.ObtenerPorIdAsync(id);
+        return usuario is null ? null : Mapear(usuario);
     }
 
-    public UsuarioRespuestaDto? ObtenerPorId(int id)
+    public Task<Usuario?> ObtenerPorEmailAsync(string email)
     {
-        var usuario = _repository.ObtenerPorId(id);
-        return usuario == null ? null : Mapear(usuario);
+        return _repository.ObtenerPorEmailAsync(email.Trim().ToLowerInvariant());
     }
 
-    public Usuario? ObtenerPorEmail(string email)
+    public async Task<UsuarioRespuestaDto> RegistrarAsync(RegistroUsuarioDto dto)
     {
-        return _repository.ObtenerPorEmail(email);
-    }
-
-    public UsuarioRespuestaDto Registrar(RegistroUsuarioDto dto)
-    {
-        var nuevoUsuario = new Usuario
+        var usuario = new Usuario
         {
             Nombre = dto.Nombre,
             Apellidos = dto.Apellidos,
             Email = dto.Email.Trim().ToLowerInvariant(),
             Telefono = dto.Telefono,
             PasswordHash = CrearHashPassword(dto.Password),
-            Rol = Roles.Cliente
+            Rol = Roles.Cliente,
+            FechaRegistro = DateTime.UtcNow,
+            Activo = true
         };
-        nuevoUsuario.Email = nuevoUsuario.Email.Trim().ToLowerInvariant();
-        ValidarDatosBasicos(nuevoUsuario);
 
-        if (string.IsNullOrWhiteSpace(nuevoUsuario.PasswordHash))
-            throw new ValidacionException("La contraseña es obligatoria");
-
-        var existente = _repository.ObtenerPorEmail(nuevoUsuario.Email);
-        if (existente != null)
+        var existente = await _repository.ObtenerPorEmailAsync(usuario.Email);
+        if (existente is not null)
+        {
             throw new ConflictoException("Ya existe un usuario con ese correo");
+        }
 
-        if (string.IsNullOrWhiteSpace(nuevoUsuario.Rol))
-            nuevoUsuario.Rol = Roles.Cliente;
-
-        nuevoUsuario.Activo = true;
-        nuevoUsuario.FechaRegistro = DateTime.Now;
-
-        return Mapear(_repository.Agregar(nuevoUsuario));
+        await _repository.AgregarAsync(usuario);
+        await _unitOfWork.GuardarCambiosAsync();
+        return Mapear(usuario);
     }
 
-    public bool ActualizarPerfil(int id, ActualizarPerfilDto dto)
+    public async Task<bool> ActualizarPerfilAsync(int id, ActualizarPerfilDto dto)
     {
-        var actualizado = new Usuario
+        var existente = await _repository.ObtenerPorIdAsync(id);
+        if (existente is null)
         {
-            Nombre = dto.Nombre,
-            Apellidos = dto.Apellidos,
-            Telefono = dto.Telefono
-        };
-        if (string.IsNullOrWhiteSpace(actualizado.Nombre))
-            throw new ValidacionException("El nombre es obligatorio");
-        if (string.IsNullOrWhiteSpace(actualizado.Apellidos))
-            throw new ValidacionException("Los apellidos son obligatorios");
-
-        var existente = _repository.ObtenerPorId(id);
-        if (existente == null)
             return false;
+        }
 
-        var otroConMismoEmail = _repository.ObtenerPorEmail(actualizado.Email);
-        if (otroConMismoEmail != null && otroConMismoEmail.Id != id)
-            throw new ConflictoException("Ese correo ya está en uso por otro usuario");
+        existente.Nombre = dto.Nombre;
+        existente.Apellidos = dto.Apellidos;
+        existente.Telefono = dto.Telefono;
 
-        actualizado.Rol = existente.Rol;
-        actualizado.Activo = existente.Activo;
-        actualizado.Email = existente.Email;
-        actualizado.FechaRegistro = existente.FechaRegistro;
-        actualizado.PasswordHash = existente.PasswordHash;
-
-        return _repository.Actualizar(id, actualizado);
+        await _repository.ActualizarAsync(id, existente);
+        await _unitOfWork.GuardarCambiosAsync();
+        return true;
     }
 
     private static UsuarioRespuestaDto Mapear(Usuario usuario)

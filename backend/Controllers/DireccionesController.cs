@@ -20,32 +20,32 @@ public class DireccionesController : ControllerBase
     [HttpGet]
     [ProducesResponseType(typeof(List<DireccionRespuestaDto>), 200)]
     [ProducesResponseType(400)]
-    public IActionResult ObtenerPorUsuario([FromQuery] int usuarioId)
+    public async Task<IActionResult> ObtenerPorUsuario([FromQuery] int usuarioId)
     {
         if (usuarioId <= 0)
         {
             throw new ValidacionException("El usuarioId es obligatorio");
         }
 
-        return Ok(_service.ObtenerPorUsuarioId(usuarioId));
+        return Ok(await _service.ObtenerPorUsuarioIdAsync(usuarioId));
     }
 
     // GET: api/direcciones/5
     [HttpGet("{id:int}")]
     [ProducesResponseType(typeof(DireccionRespuestaDto), 200)]
     [ProducesResponseType(404)]
-    public IActionResult ObtenerPorId(int id, [FromQuery] int usuarioId)
+    public async Task<IActionResult> ObtenerPorId(int id, [FromQuery] int usuarioId)
     {
-        return Ok(_service.ObtenerPorId(id, usuarioId));
+        return Ok(await _service.ObtenerPorIdAsync(id, usuarioId));
     }
 
     // POST: api/direcciones
     [HttpPost]
     [ProducesResponseType(typeof(DireccionRespuestaDto), 201)]
     [ProducesResponseType(400)]
-    public IActionResult Agregar([FromQuery] int usuarioId, [FromBody] DireccionDto dto)
+    public async Task<IActionResult> Agregar([FromQuery] int usuarioId, [FromBody] DireccionDto dto)
     {
-        var creada = _service.Agregar(usuarioId, dto);
+        var creada = await _service.AgregarAsync(usuarioId, dto);
         return CreatedAtAction(nameof(ObtenerPorId), new { id = creada.Id, usuarioId }, creada);
     }
 
@@ -54,13 +54,13 @@ public class DireccionesController : ControllerBase
     [ProducesResponseType(typeof(DireccionRespuestaDto), 200)]
     [ProducesResponseType(404)]
     [ProducesResponseType(400)]
-    public IActionResult Actualizar(int id, [FromQuery] int usuarioId, [FromBody] DireccionDto dto)
+    public async Task<IActionResult> Actualizar(int id, [FromQuery] int usuarioId, [FromBody] DireccionDto dto)
     {
-        if (!_service.Actualizar(id, usuarioId, dto))
+        if (!await _service.ActualizarAsync(id, usuarioId, dto))
         {
             throw new NoEncontradoException("La dirección no existe");
         }
-        var direccionActualizada = _service.ObtenerPorId(id, usuarioId);
+        var direccionActualizada = await _service.ObtenerPorIdAsync(id, usuarioId);
         return Ok(direccionActualizada);
     }
 
@@ -68,9 +68,9 @@ public class DireccionesController : ControllerBase
     [HttpDelete("{id:int}")]
     [ProducesResponseType(204)]
     [ProducesResponseType(404)]
-    public IActionResult Eliminar(int id, [FromQuery] int usuarioId)
+    public async Task<IActionResult> Eliminar(int id, [FromQuery] int usuarioId)
     {
-        if (!_service.Eliminar(id, usuarioId))
+        if (!await _service.EliminarAsync(id, usuarioId))
         {
             throw new NoEncontradoException("La dirección no existe");
         }

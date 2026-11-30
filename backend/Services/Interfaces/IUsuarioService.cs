@@ -6,8 +6,8 @@ namespace E_Commerce_Full_Stack_main.Services;
 
 public interface IUsuarioService
 {
-    UsuarioRespuestaDto? ObtenerPorId(int id);
-    Usuario? ObtenerPorEmail(string email);
-    UsuarioRespuestaDto Registrar(RegistroUsuarioDto nuevoUsuario);
-    bool ActualizarPerfil(int id, ActualizarPerfilDto actualizado);
+    Task<UsuarioRespuestaDto?> ObtenerPorIdAsync(int id);
+    Task<Usuario?> ObtenerPorEmailAsync(string email);
+    Task<UsuarioRespuestaDto> RegistrarAsync(RegistroUsuarioDto nuevoUsuario);
+    Task<bool> ActualizarPerfilAsync(int id, ActualizarPerfilDto actualizado);
 }

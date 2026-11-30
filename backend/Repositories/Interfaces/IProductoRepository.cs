@@ -4,9 +4,13 @@ namespace E_Commerce_Full_Stack_main.Repositories;
 
 public interface IProductoRepository
 {
-    List<Producto> ObtenerTodos(int? categoriaId = null, string? buscar = null);
-    Producto? ObtenerPorId(int id);
-    Producto Agregar(Producto nuevo);
-    bool Actualizar(int id, Producto actualizado);
-    bool Eliminar(int id);
+    Task<List<Producto>> ObtenerTodosAsync(
+        int? categoriaId = null,
+        string? buscar = null,
+        bool incluirInactivos = false);
+    Task<List<Producto>> ObtenerStockBajoAsync(int stockMaximo);
+    Task<Producto?> ObtenerPorIdAsync(int id, bool incluirInactivos = false);
+    Task AgregarAsync(Producto nuevo);
+    Task ActualizarAsync(int id, Producto actualizado);
+    Task<bool> EliminarAsync(int id);
 }

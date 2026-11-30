@@ -6,10 +6,10 @@ namespace E_Commerce_Full_Stack_main.Services;
 
 public interface ICarritoService
 {
-    CarritoRespuestaDto ObtenerPorUsuarioId(int usuarioId);
-    CarritoRespuestaDto AgregarItem(int usuarioId, int productoId, int cantidad);
-    CarritoRespuestaDto ActualizarCantidad(int usuarioId, int detalleId, int cantidad);
-    bool EliminarItem(int usuarioId, int detalleId);
-    bool VaciarCarrito(int usuarioId);
+    Task<CarritoRespuestaDto> ObtenerPorUsuarioIdAsync(int usuarioId);
+    Task<CarritoRespuestaDto> AgregarItemAsync(int usuarioId, int productoId, int cantidad);
+    Task<CarritoRespuestaDto> ActualizarCantidadAsync(int usuarioId, int detalleId, int cantidad);
+    Task<bool> EliminarItemAsync(int usuarioId, int detalleId);
+    Task<bool> VaciarCarritoAsync(int usuarioId);
     (decimal Subtotal, decimal CostoEnvio, decimal Total) CalcularTotales(Carrito carrito);
 }

@@ -30,9 +30,9 @@ public class AuthController : ControllerBase
     [HttpPost("registro")]
     [ProducesResponseType(typeof(UsuarioRespuestaDto), 201)]
     [ProducesResponseType(400)]
-    public IActionResult Registrar([FromBody] RegistroUsuarioDto dto)
+    public async Task<IActionResult> Registrar([FromBody] RegistroUsuarioDto dto)
     {
-        var creado = _usuarioService.Registrar(dto);
+        var creado = await _usuarioService.RegistrarAsync(dto);
         return CreatedAtAction(nameof(ObtenerPerfil), new { usuarioId = creado.Id }, creado);
     }
 
@@ -49,9 +49,9 @@ public class AuthController : ControllerBase
     [HttpGet("perfil")]
     [ProducesResponseType(typeof(UsuarioRespuestaDto), 200)]
     [ProducesResponseType(404)]
-    public IActionResult ObtenerPerfil([FromQuery] int usuarioId)
+    public async Task<IActionResult> ObtenerPerfil([FromQuery] int usuarioId)
     {
-        var usuario = _usuarioService.ObtenerPorId(usuarioId);
+        var usuario = await _usuarioService.ObtenerPorIdAsync(usuarioId);
         if (usuario == null)
         {
             throw new NoEncontradoException("El usuario no existe");
@@ -73,14 +73,14 @@ public class AuthController : ControllerBase
     [ProducesResponseType(typeof(UsuarioRespuestaDto), 200)]
     [ProducesResponseType(404)]
     [ProducesResponseType(400)]
-    public IActionResult ActualizarPerfil([FromQuery] int usuarioId, [FromBody] ActualizarPerfilDto dto)
+    public async Task<IActionResult> ActualizarPerfil([FromQuery] int usuarioId, [FromBody] ActualizarPerfilDto dto)
     {
-        if (!_usuarioService.ActualizarPerfil(usuarioId, dto))
+        if (!await _usuarioService.ActualizarPerfilAsync(usuarioId, dto))
         {
             throw new NoEncontradoException("El usuario no existe");
         }
 
-        var usuarioGuardado = _usuarioService.ObtenerPorId(usuarioId);
+        var usuarioGuardado = await _usuarioService.ObtenerPorIdAsync(usuarioId);
         return Ok(usuarioGuardado);
     }
 
