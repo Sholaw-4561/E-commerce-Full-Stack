@@ -1,4 +1,15 @@
 import { useState } from 'react'
+import ImagenProducto from './ImagenProducto.jsx'
+
+function urlValida(value) {
+  if (!value) return true
+  try {
+    const url = new URL(value)
+    return ['http:', 'https:', 'ftp:'].includes(url.protocol) && Boolean(url.hostname)
+  } catch {
+    return false
+  }
+}
 
 function FormularioProducto({ producto, categorias, enviando, onSubmit, onCancelar }) {
   const [form, setForm] = useState(() => ({
@@ -11,6 +22,8 @@ function FormularioProducto({ producto, categorias, enviando, onSubmit, onCancel
   }))
   const [error, setError] = useState('')
   const [imagenRota, setImagenRota] = useState(false)
+  const urlImagen = form.imagenUrl.trim()
+  const imagenValida = urlValida(urlImagen) && urlImagen.length <= 300
 
   const actualizarCampo = (event) => {
     const { name, value } = event.target
@@ -42,6 +55,10 @@ function FormularioProducto({ producto, categorias, enviando, onSubmit, onCancel
       setError('Selecciona una categoría válida.')
       return
     }
+    if (!imagenValida) {
+      setError('La URL de la imagen no es válida.')
+      return
+    }
 
     try {
       await onSubmit({
@@ -49,7 +66,7 @@ function FormularioProducto({ producto, categorias, enviando, onSubmit, onCancel
         descripcion: form.descripcion.trim(),
         precio,
         stock,
-        imagenUrl: form.imagenUrl.trim(),
+        imagenUrl: urlImagen,
         categoriaId: categoria.id,
         activo: producto?.activo ?? true,
       })
@@ -123,6 +140,9 @@ function FormularioProducto({ producto, categorias, enviando, onSubmit, onCancel
             type="url"
             inputMode="url"
             placeholder="https://..."
+            maxLength="300"
+            aria-invalid={!imagenValida}
+            aria-describedby="imagen-ayuda"
             value={form.imagenUrl}
             onChange={actualizarCampo}
           />
@@ -130,15 +150,17 @@ function FormularioProducto({ producto, categorias, enviando, onSubmit, onCancel
       </div>
       <div className="producto-vista-previa">
         <span>Vista previa</span>
-        {form.imagenUrl && !imagenRota ? (
-          <img
-            src={form.imagenUrl}
-            alt={`Vista previa de ${form.nombre || 'producto'}`}
-            onError={() => setImagenRota(true)}
-          />
-        ) : (
-          <p>{imagenRota ? 'No se pudo cargar la imagen.' : 'Agrega una URL de imagen válida.'}</p>
-        )}
+        <ImagenProducto
+          className="imagen-vista-previa"
+          src={imagenValida ? urlImagen : ''}
+          alt={`Vista previa de ${form.nombre || 'producto'}`}
+          onError={() => setImagenRota(true)}
+        />
+        <p id="imagen-ayuda" role={!imagenValida || imagenRota ? 'alert' : undefined}>
+          {!imagenValida
+            ? 'La URL de la imagen no es válida. Usa una dirección http, https o ftp.'
+            : imagenRota ? 'No se pudo cargar la imagen.' : 'La imagen es opcional.'}
+        </p>
       </div>
       {categorias.length === 0 && (
         <p className="formulario-error">Crea una categoría antes de guardar productos.</p>

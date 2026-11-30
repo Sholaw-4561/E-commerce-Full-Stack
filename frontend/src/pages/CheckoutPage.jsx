@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import Cargando from '../components/Cargando.jsx'
 import MensajeError from '../components/MensajeError.jsx'
 import SinDatos from '../components/SinDatos.jsx'
+import ImagenProducto from '../components/ImagenProducto.jsx'
 import { useCarrito } from '../context/carritoContext.js'
 import useDirecciones from '../hooks/useDirecciones.js'
 import { crearPedido } from '../services/pedidoService.js'
@@ -149,6 +150,14 @@ function CheckoutPage() {
 
           <aside className="cliente-card resumen-checkout">
             <h2>Resumen de compra</h2>
+            <ul className="resumen-productos">
+              {carrito.items.map((item) => (
+                <li key={item.id}>
+                  <ImagenProducto className="imagen-miniatura" src={item.imagenUrl} alt="" />
+                  <span>{item.nombre} × {item.cantidad}</span>
+                </li>
+              ))}
+            </ul>
             <div className="resumen-filas">
               <div><span>Subtotal</span><span>{importe(carrito.subtotal)}</span></div>
               <div><span>Envío</span><span>{importe(carrito.costoEnvio)}</span></div>

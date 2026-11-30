@@ -3,6 +3,7 @@ import { useState } from 'react'
 import Cargando from '../components/Cargando.jsx'
 import MensajeError from '../components/MensajeError.jsx'
 import SinDatos from '../components/SinDatos.jsx'
+import ImagenProducto from '../components/ImagenProducto.jsx'
 import { useCarrito } from '../context/carritoContext.js'
 import formatoMoneda from '../utils/formatoMoneda.js'
 
@@ -77,11 +78,7 @@ function CarritoView() {
             <ul className="ml-cart-list">
               {items.map((item) => (
                 <li key={item.id} className="ml-cart-item">
-                  <div className="ml-cart-item-thumb">
-                    {item.imagenUrl
-                      ? <img src={item.imagenUrl} alt="" />
-                      : <span aria-hidden="true">📦</span>}
-                  </div>
+                  <ImagenProducto className="ml-cart-item-thumb" src={item.imagenUrl} alt="" />
                   <div className="ml-cart-item-info">
                     <h2>{item.nombre}</h2>
                     <p className="ml-unit-price">{mostrarImporte(item.precioUnitario)} c/u</p>

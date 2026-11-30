@@ -96,6 +96,12 @@ docker build -t tienda-backend .\backend
 Las contraseñas `PruebaLocal-123` y similares de los scripts son ficticias y
 exclusivas para pruebas locales, no credenciales de despliegue.
 
+Para preparar un catálogo de tecnología, ejecuta manualmente
+`backend\pruebas\catalogo-demo.sql` en SSMS contra `TiendaDB`. El script no
+modifica registros existentes; sus imágenes de Picsum son ilustrativas y
+dependen de un servicio externo. En los pedidos se muestra la URL actual del
+producto, no una copia histórica de la imagen.
+
 La suite `backend\pruebas\fase6.ps1` necesita PowerShell 7 y una API de desarrollo
 apuntando a una base aislada. Los casos administrativos se omiten si no se
 configuran `TEST_ADMIN_EMAIL` y `TEST_ADMIN_PASSWORD`; la suite crea datos que

@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import Cargando from '../components/Cargando.jsx'
 import MensajeError from '../components/MensajeError.jsx'
 import SinDatos from '../components/SinDatos.jsx'
+import ImagenProducto from '../components/ImagenProducto.jsx'
 import { useAuth } from '../context/authContext.js'
 import { useCarrito } from '../context/carritoContext.js'
 import { obtenerProducto } from '../services/productoService.js'
@@ -68,11 +69,7 @@ function ProductoDetallePage() {
 
   return (
     <section className="detalle-producto">
-      <div className="detalle-imagen">
-        {producto.imagenUrl
-          ? <img src={producto.imagenUrl} alt={producto.nombre} />
-          : <span aria-hidden="true">📦</span>}
-      </div>
+      <ImagenProducto className="detalle-imagen" src={producto.imagenUrl} alt={producto.nombre} />
       <div className="detalle-info">
         <span className="etiqueta-seccion">Producto</span>
         <h1>{producto.nombre}</h1>

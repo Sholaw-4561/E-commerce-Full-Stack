@@ -1,5 +1,6 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/authContext.js'
+import ImagenProducto from './ImagenProducto.jsx'
 
 const formatoMoneda = new Intl.NumberFormat('es-MX', {
   style: 'currency',
@@ -23,11 +24,7 @@ function ProductCard({ producto, categoria, onAgregar }) {
   return (
     <article className="producto">
       <Link className="producto-enlace" to={`/producto/${producto.id}`}>
-        <div className="producto-imagen">
-          {producto.imagenUrl
-            ? <img src={producto.imagenUrl} alt={producto.nombre} loading="lazy" />
-            : <span aria-hidden="true">📦</span>}
-        </div>
+        <ImagenProducto className="producto-imagen" src={producto.imagenUrl} alt={producto.nombre} />
         {categoria && <p className="producto-categoria">{categoria}</p>}
         <h3>{producto.nombre}</h3>
       </Link>

@@ -133,6 +133,7 @@ export function adaptarPedido(payload) {
     ? pedido.detalles.map((detalle) => ({
       productoId: detalle.productoId,
       nombre: detalle.nombre ?? '',
+      imagenUrl: detalle.imagenUrl ?? null,
       cantidad: Number(detalle.cantidad) || 0,
       precioUnitario: amount(detalle.precioUnitario),
       subtotal: amount(detalle.subtotal),

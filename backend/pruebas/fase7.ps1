@@ -130,10 +130,10 @@ function NewUser([string]$Suffix) {
     return [pscustomobject]@{ Token = $login.Json.token; AddressId = $address.Json.id; Id = $registered.Json.usuario.id }
 }
 
-function NewProduct([string]$Name, [decimal]$Price, [int]$Stock) {
+function NewProduct([string]$Name, [decimal]$Price, [int]$Stock, [string]$Image = $null) {
     return (Request "producto-$Name" POST "/api/productos" @{
         nombre = "$Name-$tag"; descripcion = "Producto de pruebas"; precio = $Price
-        stock = $Stock; imagenUrl = $null; categoriaId = $categoryId; activo = $true
+        stock = $Stock; imagenUrl = $Image; categoriaId = $categoryId; activo = $true
     } $adminToken 201).Json
 }
 
@@ -194,13 +194,22 @@ try {
     $u2 = NewUser "dos"
 
     foreach ($price in @(998, 999)) {
-        $product = NewProduct "envio-$price" $price 1
+        $image = if ($price -eq 998) { "https://example.test/imagen.jpg" } else { $null }
+        $product = NewProduct "envio-$price" $price 1 $image
         AddItem $u1 $product 1
         $order = Checkout $u1 "checkout-$price"
         $shipping = if ($price -eq 998) { 99 } else { 0 }
         Assert ($order.Json.subtotal -eq $price -and $order.Json.costoEnvio -eq $shipping -and
             $order.Json.total -eq ($price + $shipping) -and $order.Json.detalles[0].precioUnitario -eq $price) "Regresion de envio."
+        Assert ($order.Json.detalles[0].PSObject.Properties["imagenUrl"] -and
+            $order.Json.detalles[0].imagenUrl -ceq $image) "La imagen del detalle no coincide con el producto."
+        $detail = Request "detalle-imagen-$price" GET "/api/pedidos/$($order.Json.id)" $null $u1.Token 200
+        Assert ($detail.Json.detalles[0].PSObject.Properties["imagenUrl"] -and
+            $detail.Json.detalles[0].imagenUrl -ceq $image) "La imagen del pedido consultado no coincide."
         if ($price -eq 998) {
+            Request "desactivar-producto-imagen" DELETE "/api/productos/$($product.id)" $null $adminToken 204 | Out-Null
+            $inactiveDetail = Request "detalle-imagen-inactivo" GET "/api/pedidos/$($order.Json.id)" $null $u1.Token 200
+            Assert ($inactiveDetail.Json.detalles[0].imagenUrl -ceq $image) "La imagen debe conservarse al desactivar el producto."
             $path = "/api/admin/pedidos/$($order.Json.id)/estado"
             Request "pendiente-enviado" PUT $path @{ estado = "Enviado" } $adminToken 409 | Out-Null
             Request "pendiente-pagado" PUT $path @{ estado = "Pagado" } $adminToken 200 | Out-Null

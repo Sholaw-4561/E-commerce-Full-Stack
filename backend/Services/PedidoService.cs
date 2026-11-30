@@ -361,6 +361,7 @@ public class PedidoService : IPedidoService
             {
                 ProductoId = detalle.ProductoId,
                 Nombre = detalle.Producto.Nombre,
+                ImagenUrl = detalle.Producto.ImagenUrl,
                 Cantidad = detalle.Cantidad,
                 PrecioUnitario = detalle.PrecioUnitario,
                 Subtotal = detalle.Subtotal

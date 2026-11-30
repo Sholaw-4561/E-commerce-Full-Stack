@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from 'react-router-dom'
 import Cargando from '../components/Cargando.jsx'
 import MensajeError from '../components/MensajeError.jsx'
 import SinDatos from '../components/SinDatos.jsx'
+import ImagenProducto from '../components/ImagenProducto.jsx'
 import { cancelarPedido, obtenerPedido } from '../services/pedidoService.js'
 import { CLASES_ESTADO_PEDIDO, ESTADOS_PEDIDO } from '../utils/constantes.js'
 import formatearFecha from '../utils/formatoFecha.js'
@@ -110,7 +111,8 @@ function PedidoDetallePage() {
               <ul className="pedido-detalles">
                 {pedido.detalles.map((detalle, index) => (
                   <li key={`${detalle.productoId}-${index}`}>
-                    <div>
+                    <ImagenProducto className="imagen-miniatura" src={detalle.imagenUrl} alt="" />
+                    <div className="pedido-detalle-producto">
                       <strong>{detalle.nombre}</strong>
                       <span>{detalle.cantidad} × {importe(detalle.precioUnitario)}</span>
                     </div>

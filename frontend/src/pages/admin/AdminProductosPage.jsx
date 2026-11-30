@@ -3,6 +3,7 @@ import FormularioProducto from '../../components/FormularioProducto.jsx'
 import Cargando from '../../components/Cargando.jsx'
 import MensajeError from '../../components/MensajeError.jsx'
 import SinDatos from '../../components/SinDatos.jsx'
+import ImagenProducto from '../../components/ImagenProducto.jsx'
 import {
   actualizarProducto,
   activarProducto,
@@ -176,8 +177,13 @@ function AdminProductosPage() {
                 return (
                   <tr key={producto.id}>
                     <td data-label="Producto">
-                      <strong>{producto.nombre}</strong>
-                      {stockBajo && <span className="stock-bajo-etiqueta">Stock bajo</span>}
+                      <div className="admin-producto-info">
+                        <ImagenProducto className="imagen-miniatura" src={producto.imagenUrl} alt="" />
+                        <div>
+                          <strong>{producto.nombre}</strong>
+                          {stockBajo && <span className="stock-bajo-etiqueta">Stock bajo</span>}
+                        </div>
+                      </div>
                     </td>
                     <td data-label="Categoría">
                       {categoriaPorId.get(String(producto.categoriaId)) ?? 'Sin categoría'}
