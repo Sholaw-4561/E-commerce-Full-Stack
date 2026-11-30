@@ -1,5 +1,7 @@
 using E_Commerce_Full_Stack_main.Repositories;
 using E_Commerce_Full_Stack_main.Services;
+using E_Commerce_Full_Stack_main.Middleware;
+using Microsoft.AspNetCore.Mvc;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -8,6 +10,22 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddOpenApi();
 
 builder.Services.AddControllers();
+builder.Services.Configure<ApiBehaviorOptions>(options =>
+{
+    options.InvalidModelStateResponseFactory = contexto =>
+    {
+        var mensaje = string.Join(
+            " ",
+            contexto.ModelState
+                .Where(entrada => entrada.Value?.Errors.Count > 0)
+                .SelectMany(entrada => entrada.Value!.Errors)
+                .Select(error => string.IsNullOrWhiteSpace(error.ErrorMessage)
+                    ? "Dato inválido"
+                    : error.ErrorMessage));
+
+        return new BadRequestObjectResult(new { mensaje });
+    };
+});
 
 //JSON
 builder.Services.AddScoped<IUsuarioRepository, UsuarioJSONRepository>();
@@ -25,6 +43,8 @@ builder.Services.AddScoped<ICarritoService, CarritoService>();
 builder.Services.AddScoped<IPedidoService, PedidoService>();
 
 var app = builder.Build();
+
+app.UseMiddleware<ManejadorErroresMiddleware>();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using E_Commerce_Full_Stack_main.Dtos;
 using E_Commerce_Full_Stack_main.Services;
+using E_Commerce_Full_Stack_main.Exceptions;
 
 namespace E_Commerce_Full_Stack_main.Controllers;
 
@@ -21,26 +22,18 @@ public class CarritoController : ControllerBase
     [ProducesResponseType(400)]
     public IActionResult ObtenerCarrito([FromQuery] int usuarioId)
     {
-        try
+        var carrito = _service.ObtenerPorUsuarioId(usuarioId);
+        var totales = _service.CalcularTotales(carrito);
+        return Ok(new
         {
-            var carrito = _service.ObtenerPorUsuarioId(usuarioId);
-            var totales = _service.CalcularTotales(carrito);
-
-            return Ok(new
-            {
-                carrito.Id,
-                carrito.UsuarioId,
-                carrito.FechaActualizacion,
-                items = carrito.Detalles,
-                subtotal = totales.Subtotal,
-                costoEnvio = totales.CostoEnvio,
-                total = totales.Total
-            });
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(new { mensaje = ex.Message });
-        }
+            carrito.Id,
+            carrito.UsuarioId,
+            carrito.FechaActualizacion,
+            items = carrito.Detalles,
+            subtotal = totales.Subtotal,
+            costoEnvio = totales.CostoEnvio,
+            total = totales.Total
+        });
     }
 
     // POST: api/carrito/items
@@ -49,26 +42,18 @@ public class CarritoController : ControllerBase
     [ProducesResponseType(400)]
     public IActionResult AgregarItem([FromBody] AgregarItemCarritoDto dto)
     {
-        try
+        var detalle = _service.AgregarItem(dto.UsuarioId, dto.ProductoId, dto.Cantidad);
+        var carritoActualizado = _service.ObtenerPorUsuarioId(dto.UsuarioId);
+        var totales = _service.CalcularTotales(carritoActualizado);
+        return Ok(new
         {
-            var detalle = _service.AgregarItem(dto.UsuarioId, dto.ProductoId, dto.Cantidad);
-            var carritoActualizado = _service.ObtenerPorUsuarioId(dto.UsuarioId);
-            var totales = _service.CalcularTotales(carritoActualizado);
-
-            return Ok(new
-            {
-                itemAgregado = detalle,
-                carritoId = carritoActualizado.Id,
-                items = carritoActualizado.Detalles,
-                subtotal = totales.Subtotal,
-                costoEnvio = totales.CostoEnvio,
-                total = totales.Total
-            });
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(new { mensaje = ex.Message });
-        }
+            itemAgregado = detalle,
+            carritoId = carritoActualizado.Id,
+            items = carritoActualizado.Detalles,
+            subtotal = totales.Subtotal,
+            costoEnvio = totales.CostoEnvio,
+            total = totales.Total
+        });
     }
 
     // PUT: api/carrito/items/5
@@ -78,18 +63,11 @@ public class CarritoController : ControllerBase
     [ProducesResponseType(400)]
     public IActionResult ActualizarCantidad(int detalleId, [FromBody] ActualizarCantidadCarritoDto dto)
     {
-        try
+        if (!_service.ActualizarCantidad(dto.UsuarioId, detalleId, dto.Cantidad))
         {
-            if (!_service.ActualizarCantidad(dto.UsuarioId, detalleId, dto.Cantidad))
-            {
-                return NotFound();
-            }
-            return NoContent();
+            throw new NoEncontradoException("El item del carrito no existe");
         }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(new { mensaje = ex.Message });
-        }
+        return NoContent();
     }
 
     // DELETE: api/carrito/items/5?usuarioId=1
@@ -99,17 +77,10 @@ public class CarritoController : ControllerBase
     [ProducesResponseType(400)]
     public IActionResult EliminarItem(int detalleId, [FromQuery] int usuarioId)
     {
-        try
+        if (!_service.EliminarItem(usuarioId, detalleId))
         {
-            if (!_service.EliminarItem(usuarioId, detalleId))
-            {
-                return NotFound();
-            }
-            return NoContent();
+            throw new NoEncontradoException("El item del carrito no existe");
         }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(new { mensaje = ex.Message });
-        }
+        return NoContent();
     }
 }

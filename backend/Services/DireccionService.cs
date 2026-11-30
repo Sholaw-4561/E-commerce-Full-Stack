@@ -1,5 +1,6 @@
 using E_Commerce_Full_Stack_main.Models;
 using E_Commerce_Full_Stack_main.Repositories;
+using E_Commerce_Full_Stack_main.Exceptions;
 
 namespace E_Commerce_Full_Stack_main.Services;
 
@@ -15,19 +16,19 @@ public class DireccionService : IDireccionService
     private static void Validar(Direccion direccion)
     {
         if (direccion.UsuarioId <= 0)
-            throw new ArgumentException("El usuario es obligatorio");
+            throw new ValidacionException("El usuario es obligatorio");
         if (string.IsNullOrWhiteSpace(direccion.Calle))
-            throw new ArgumentException("La calle es obligatoria");
+            throw new ValidacionException("La calle es obligatoria");
         if (string.IsNullOrWhiteSpace(direccion.NumeroExterior))
-            throw new ArgumentException("El numero exterior es obligatorio");
+            throw new ValidacionException("El numero exterior es obligatorio");
         if (string.IsNullOrWhiteSpace(direccion.Colonia))
-            throw new ArgumentException("La colonia es obligatoria");
+            throw new ValidacionException("La colonia es obligatoria");
         if (string.IsNullOrWhiteSpace(direccion.Ciudad))
-            throw new ArgumentException("La ciudad es obligatoria");
+            throw new ValidacionException("La ciudad es obligatoria");
         if (string.IsNullOrWhiteSpace(direccion.Estado))
-            throw new ArgumentException("El estado es obligatorio");
+            throw new ValidacionException("El estado es obligatorio");
         if (string.IsNullOrWhiteSpace(direccion.CodigoPostal))
-            throw new ArgumentException("El codigo postal es obligatorio");
+            throw new ValidacionException("El codigo postal es obligatorio");
     }
 
     public List<Direccion> ObtenerPorUsuarioId(int usuarioId)

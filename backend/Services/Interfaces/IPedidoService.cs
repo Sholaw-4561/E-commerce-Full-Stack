@@ -7,7 +7,7 @@ public interface IPedidoService
 {
     List<Pedido> ObtenerTodos(string? estado = null);
     List<Pedido> ObtenerPorUsuarioId(int usuarioId);
-    Pedido? ObtenerPorId(int id);
+    Pedido? ObtenerPorId(int id, int? usuarioId = null);
     Pedido CrearDesdeCarrito(int usuarioId, int direccionId, string metodoPago);
     bool CancelarPedido(int pedidoId, int usuarioId);
     bool ActualizarEstado(int pedidoId, string nuevoEstado);

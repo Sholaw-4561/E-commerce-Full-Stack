@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
 using E_Commerce_Full_Stack_main.Models;
 using E_Commerce_Full_Stack_main.Services;
+using E_Commerce_Full_Stack_main.Exceptions;
+using E_Commerce_Full_Stack_main.Dtos;
 
 namespace E_Commerce_Full_Stack_main.Controllers;
 
@@ -15,27 +17,28 @@ public class ProductosController : ControllerBase
         _service = service;
     }
 
-    // GET: api/productos?categoriaId=&buscar=&soloActivos=
+    // GET: api/productos?categoriaId=&buscar=&incluirInactivos=
     [HttpGet]
     [ProducesResponseType(typeof(List<Producto>), 200)]
+    // TODO Fase 6: incluirInactivos solo podrá usarlo un Administrador.
     public IActionResult ObtenerTodos(
         [FromQuery] int? categoriaId = null,
         [FromQuery] string? buscar = null,
-        [FromQuery] bool soloActivos = false)
+        [FromQuery] bool incluirInactivos = false)
     {
-        return Ok(_service.ObtenerTodos(categoriaId, buscar, soloActivos));
+        return Ok(_service.ObtenerTodos(categoriaId, buscar, incluirInactivos));
     }
 
     // GET: api/productos/5
     [HttpGet("{id:int}")]
     [ProducesResponseType(typeof(Producto), 200)]
     [ProducesResponseType(404)]
-    public IActionResult ObtenerPorId(int id)
+    public IActionResult ObtenerPorId(int id, [FromQuery] bool incluirInactivos = false)
     {
         var producto = _service.ObtenerPorId(id);
-        if (producto == null)
+        if (producto == null || (!incluirInactivos && !producto.Activo))
         {
-            return NotFound();
+            throw new NoEncontradoException("El producto no existe");
         }
         return Ok(producto);
     }
@@ -44,21 +47,20 @@ public class ProductosController : ControllerBase
     [HttpPost]
     [ProducesResponseType(typeof(Producto), 201)]
     [ProducesResponseType(400)]
-    public IActionResult Agregar([FromBody] Producto producto)
+    public IActionResult Agregar([FromBody] ProductoDto dto)
     {
-        try
+        var producto = new Producto
         {
-            var creado = _service.Agregar(producto);
-            return CreatedAtAction(
-                nameof(ObtenerPorId),
-                new { id = creado.Id },
-                creado
-            );
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(new { mensaje = ex.Message });
-        }
+            Nombre = dto.Nombre,
+            Descripcion = dto.Descripcion,
+            Precio = dto.Precio,
+            Stock = dto.Stock,
+            ImagenUrl = dto.ImagenUrl ?? "",
+            CategoriaId = dto.CategoriaId,
+            Activo = dto.Activo
+        };
+        var creado = _service.Agregar(producto);
+        return CreatedAtAction(nameof(ObtenerPorId), new { id = creado.Id }, creado);
     }
 
     // PUT: api/productos/5
@@ -66,20 +68,23 @@ public class ProductosController : ControllerBase
     [ProducesResponseType(204)]
     [ProducesResponseType(404)]
     [ProducesResponseType(400)]
-    public IActionResult Actualizar(int id, [FromBody] Producto producto)
+    public IActionResult Actualizar(int id, [FromBody] ProductoDto dto)
     {
-        try
+        var producto = new Producto
         {
-            if (!_service.Actualizar(id, producto))
-            {
-                return NotFound();
-            }
-            return NoContent();
-        }
-        catch (ArgumentException ex)
+            Nombre = dto.Nombre,
+            Descripcion = dto.Descripcion,
+            Precio = dto.Precio,
+            Stock = dto.Stock,
+            ImagenUrl = dto.ImagenUrl ?? "",
+            CategoriaId = dto.CategoriaId,
+            Activo = dto.Activo
+        };
+        if (!_service.Actualizar(id, producto))
         {
-            return BadRequest(new { mensaje = ex.Message });
+            throw new NoEncontradoException("El producto no existe");
         }
+        return NoContent();
     }
 
     // DELETE: api/productos/5
@@ -90,7 +95,7 @@ public class ProductosController : ControllerBase
     {
         if (!_service.Eliminar(id))
         {
-            return NotFound();
+            throw new NoEncontradoException("El producto no existe");
         }
         return NoContent();
     }

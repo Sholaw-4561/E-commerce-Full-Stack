@@ -3,6 +3,8 @@ using System.Security.Cryptography;
 using E_Commerce_Full_Stack_main.Dtos;
 using E_Commerce_Full_Stack_main.Models;
 using E_Commerce_Full_Stack_main.Services;
+using E_Commerce_Full_Stack_main.Exceptions;
+using E_Commerce_Full_Stack_main.Constantes;
 
 namespace E_Commerce_Full_Stack_main.Controllers;
 
@@ -53,31 +55,19 @@ public class AuthController : ControllerBase
     [ProducesResponseType(400)]
     public IActionResult Registrar([FromBody] RegistroUsuarioDto dto)
     {
-        try
+        var nuevoUsuario = new Usuario
         {
-            var nuevoUsuario = new Usuario
-            {
-                Nombre = dto.Nombre,
-                Apellidos = dto.Apellidos,
-                Email = dto.Email,
-                Telefono = dto.Telefono,
-                PasswordHash = CrearHashPassword(dto.Password),
-                Rol = "Cliente"
-            };
+            Nombre = dto.Nombre,
+            Apellidos = dto.Apellidos,
+            Email = dto.Email.Trim().ToLowerInvariant(),
+            Telefono = dto.Telefono,
+            PasswordHash = CrearHashPassword(dto.Password),
+            Rol = Roles.Cliente
+        };
 
-            var creado = _usuarioService.Registrar(nuevoUsuario);
-            var respuesta = MapearRespuesta(creado);
-
-            return CreatedAtAction(
-                nameof(ObtenerPerfil),
-                new { usuarioId = creado.Id },
-                respuesta
-            );
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(new { mensaje = ex.Message });
-        }
+        var creado = _usuarioService.Registrar(nuevoUsuario);
+        var respuesta = MapearRespuesta(creado);
+        return CreatedAtAction(nameof(ObtenerPerfil), new { usuarioId = creado.Id }, respuesta);
     }
 
     // =========================================================================
@@ -98,7 +88,7 @@ public class AuthController : ControllerBase
         var usuario = _usuarioService.ObtenerPorId(usuarioId);
         if (usuario == null)
         {
-            return NotFound();
+            throw new NoEncontradoException("El usuario no existe");
         }
 
         return Ok(MapearRespuesta(usuario));
@@ -119,28 +109,20 @@ public class AuthController : ControllerBase
     [ProducesResponseType(400)]
     public IActionResult ActualizarPerfil([FromQuery] int usuarioId, [FromBody] ActualizarPerfilDto dto)
     {
-        try
+        var actualizado = new Usuario
         {
-            var actualizado = new Usuario
-            {
-                Nombre = dto.Nombre,
-                Apellidos = dto.Apellidos,
-                Email = dto.Email,
-                Telefono = dto.Telefono
-            };
+            Nombre = dto.Nombre,
+            Apellidos = dto.Apellidos,
+            Telefono = dto.Telefono
+        };
 
-            if (!_usuarioService.ActualizarPerfil(usuarioId, actualizado))
-            {
-                return NotFound();
-            }
-
-            var usuarioGuardado = _usuarioService.ObtenerPorId(usuarioId);
-            return Ok(MapearRespuesta(usuarioGuardado!));
-        }
-        catch (ArgumentException ex)
+        if (!_usuarioService.ActualizarPerfil(usuarioId, actualizado))
         {
-            return BadRequest(new { mensaje = ex.Message });
+            throw new NoEncontradoException("El usuario no existe");
         }
+
+        var usuarioGuardado = _usuarioService.ObtenerPorId(usuarioId);
+        return Ok(MapearRespuesta(usuarioGuardado!));
     }
 
     // =========================================================================

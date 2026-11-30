@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using E_Commerce_Full_Stack_main.Dtos;
 using E_Commerce_Full_Stack_main.Models;
 using E_Commerce_Full_Stack_main.Services;
+using E_Commerce_Full_Stack_main.Exceptions;
 
 namespace E_Commerce_Full_Stack_main.Controllers;
 
@@ -16,25 +17,23 @@ public class PedidosController : ControllerBase
         _service = service;
     }
 
+    // TODO Fase 6: obtener usuarioId del claim del token en un único punto.
+    private int ObtenerUsuarioIdActual(int usuarioId)
+    {
+        if (usuarioId <= 0)
+            throw new ValidacionException("El usuario es obligatorio");
+        return usuarioId;
+    }
+
     // POST: api/pedidos
     [HttpPost("pedidos")]
     [ProducesResponseType(typeof(Pedido), 201)]
     [ProducesResponseType(400)]
     public IActionResult CrearPedido([FromBody] CrearPedidoDto dto)
     {
-        try
-        {
-            var creado = _service.CrearDesdeCarrito(dto.UsuarioId, dto.DireccionId, dto.MetodoPago);
-            return CreatedAtAction(
-                nameof(ObtenerPorId),
-                new { id = creado.Id },
-                creado
-            );
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(new { mensaje = ex.Message });
-        }
+        var usuarioId = ObtenerUsuarioIdActual(dto.UsuarioId);
+        var creado = _service.CrearDesdeCarrito(usuarioId, dto.DireccionId, dto.MetodoPago);
+        return CreatedAtAction(nameof(ObtenerPorId), new { id = creado.Id }, creado);
     }
 
     // GET: api/pedidos?usuarioId=1
@@ -43,26 +42,21 @@ public class PedidosController : ControllerBase
     [ProducesResponseType(400)]
     public IActionResult ObtenerMisPedidos([FromQuery] int usuarioId)
     {
-        try
-        {
-            return Ok(_service.ObtenerPorUsuarioId(usuarioId));
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(new { mensaje = ex.Message });
-        }
+        usuarioId = ObtenerUsuarioIdActual(usuarioId);
+        return Ok(_service.ObtenerPorUsuarioId(usuarioId));
     }
 
     // GET: api/pedidos/5
     [HttpGet("pedidos/{id:int}")]
     [ProducesResponseType(typeof(Pedido), 200)]
     [ProducesResponseType(404)]
-    public IActionResult ObtenerPorId(int id)
+    public IActionResult ObtenerPorId(int id, [FromQuery] int usuarioId)
     {
-        var pedido = _service.ObtenerPorId(id);
+        usuarioId = ObtenerUsuarioIdActual(usuarioId);
+        var pedido = _service.ObtenerPorId(id, usuarioId);
         if (pedido == null)
         {
-            return NotFound();
+            throw new NoEncontradoException("El pedido no existe");
         }
         return Ok(pedido);
     }
@@ -74,18 +68,12 @@ public class PedidosController : ControllerBase
     [ProducesResponseType(400)]
     public IActionResult CancelarPedido(int id, [FromQuery] int usuarioId)
     {
-        try
+        usuarioId = ObtenerUsuarioIdActual(usuarioId);
+        if (!_service.CancelarPedido(id, usuarioId))
         {
-            if (!_service.CancelarPedido(id, usuarioId))
-            {
-                return NotFound();
-            }
-            return NoContent();
+            throw new NoEncontradoException("El pedido no existe");
         }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(new { mensaje = ex.Message });
-        }
+        return NoContent();
     }
 
     // GET: api/admin/pedidos?estado=
@@ -103,18 +91,11 @@ public class PedidosController : ControllerBase
     [ProducesResponseType(400)]
     public IActionResult CambiarEstadoAdmin(int id, [FromBody] CambiarEstadoPedidoDto dto)
     {
-        try
+        if (!_service.ActualizarEstado(id, dto.NuevoEstado))
         {
-            if (!_service.ActualizarEstado(id, dto.NuevoEstado))
-            {
-                return NotFound();
-            }
-            return NoContent();
+            throw new NoEncontradoException("El pedido no existe");
         }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(new { mensaje = ex.Message });
-        }
+        return NoContent();
     }
 
     // GET: api/admin/resumen

@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
 using E_Commerce_Full_Stack_main.Models;
 using E_Commerce_Full_Stack_main.Services;
+using E_Commerce_Full_Stack_main.Exceptions;
+using E_Commerce_Full_Stack_main.Dtos;
 
 namespace E_Commerce_Full_Stack_main.Controllers;
 
@@ -23,7 +25,7 @@ public class DireccionesController : ControllerBase
     {
         if (usuarioId <= 0)
         {
-            return BadRequest(new { mensaje = "El usuarioId es obligatorio" });
+            throw new ValidacionException("El usuarioId es obligatorio");
         }
 
         return Ok(_service.ObtenerPorUsuarioId(usuarioId));
@@ -38,7 +40,7 @@ public class DireccionesController : ControllerBase
         var direccion = _service.ObtenerPorId(id);
         if (direccion == null)
         {
-            return NotFound();
+            throw new NoEncontradoException("La direccion no existe");
         }
         return Ok(direccion);
     }
@@ -47,21 +49,23 @@ public class DireccionesController : ControllerBase
     [HttpPost]
     [ProducesResponseType(typeof(Direccion), 201)]
     [ProducesResponseType(400)]
-    public IActionResult Agregar([FromBody] Direccion direccion)
+    public IActionResult Agregar([FromQuery] int usuarioId, [FromBody] DireccionDto dto)
     {
-        try
+        var direccion = new Direccion
         {
-            var creada = _service.Agregar(direccion);
-            return CreatedAtAction(
-                nameof(ObtenerPorId),
-                new { id = creada.Id },
-                creada
-            );
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(new { mensaje = ex.Message });
-        }
+            UsuarioId = usuarioId,
+            Calle = dto.Calle,
+            NumeroExterior = dto.NumeroExterior,
+            NumeroInterior = dto.NumeroInterior ?? "",
+            Colonia = dto.Colonia,
+            Ciudad = dto.Ciudad,
+            Estado = dto.Estado,
+            CodigoPostal = dto.CodigoPostal,
+            Referencias = dto.Referencias,
+            Predeterminada = dto.Predeterminada
+        };
+        var creada = _service.Agregar(direccion);
+        return CreatedAtAction(nameof(ObtenerPorId), new { id = creada.Id }, creada);
     }
 
     // PUT: api/direcciones/5?usuarioId=1
@@ -69,20 +73,25 @@ public class DireccionesController : ControllerBase
     [ProducesResponseType(204)]
     [ProducesResponseType(404)]
     [ProducesResponseType(400)]
-    public IActionResult Actualizar(int id, [FromQuery] int usuarioId, [FromBody] Direccion direccion)
+    public IActionResult Actualizar(int id, [FromQuery] int usuarioId, [FromBody] DireccionDto dto)
     {
-        try
+        var direccion = new Direccion
         {
-            if (!_service.Actualizar(id, usuarioId, direccion))
-            {
-                return NotFound();
-            }
-            return NoContent();
-        }
-        catch (ArgumentException ex)
+            Calle = dto.Calle,
+            NumeroExterior = dto.NumeroExterior,
+            NumeroInterior = dto.NumeroInterior ?? "",
+            Colonia = dto.Colonia,
+            Ciudad = dto.Ciudad,
+            Estado = dto.Estado,
+            CodigoPostal = dto.CodigoPostal,
+            Referencias = dto.Referencias,
+            Predeterminada = dto.Predeterminada
+        };
+        if (!_service.Actualizar(id, usuarioId, direccion))
         {
-            return BadRequest(new { mensaje = ex.Message });
+            throw new NoEncontradoException("La direccion no existe");
         }
+        return NoContent();
     }
 
     // DELETE: api/direcciones/5?usuarioId=1
@@ -93,7 +102,7 @@ public class DireccionesController : ControllerBase
     {
         if (!_service.Eliminar(id, usuarioId))
         {
-            return NotFound();
+            throw new NoEncontradoException("La direccion no existe");
         }
         return NoContent();
     }

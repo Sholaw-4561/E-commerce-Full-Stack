@@ -1,5 +1,6 @@
 using E_Commerce_Full_Stack_main.Models;
 using E_Commerce_Full_Stack_main.Repositories;
+using E_Commerce_Full_Stack_main.Exceptions;
 
 namespace E_Commerce_Full_Stack_main.Services;
 
@@ -15,14 +16,14 @@ public class CategoriaService : ICategoriaService
     private static void Validar(Categoria categoria)
     {
         if (string.IsNullOrWhiteSpace(categoria.Nombre))
-            throw new ArgumentException("El nombre de la categoria no puede estar vacio");
+            throw new ValidacionException("El nombre de la categoria no puede estar vacio");
     }
 
-    public List<Categoria> ObtenerTodas(bool soloActivas = false)
+    public List<Categoria> ObtenerTodas(bool incluirInactivas = false)
     {
         var categorias = _repository.ObtenerTodas();
 
-        if (soloActivas)
+        if (!incluirInactivas)
         {
             categorias = categorias.Where(c => c.Activa).ToList();
         }

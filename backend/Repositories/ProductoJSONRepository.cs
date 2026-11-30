@@ -47,7 +47,8 @@ public class ProductoJSONRepository : IProductoRepository
         if (!string.IsNullOrWhiteSpace(buscar))
         {
             consulta = consulta.Where(p =>
-                p.Nombre.Contains(buscar, StringComparison.OrdinalIgnoreCase));
+                p.Nombre.Contains(buscar, StringComparison.OrdinalIgnoreCase) ||
+                p.Descripcion.Contains(buscar, StringComparison.OrdinalIgnoreCase));
         }
 
         return consulta.ToList();
@@ -103,7 +104,7 @@ public class ProductoJSONRepository : IProductoRepository
             return false;
         }
 
-        datos.Remove(existente);
+        existente.Activo = false;
         Guardar(datos);
         return true;
     }

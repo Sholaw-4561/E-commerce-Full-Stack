@@ -1,4 +1,5 @@
 using System.Data.Common;
+using E_Commerce_Full_Stack_main.Constantes;
 
 namespace E_Commerce_Full_Stack_main.Models;
 
@@ -13,6 +14,6 @@ public class Pedido
     public decimal CostoEnvio {get; set;}
     public decimal Total {get; set;}
     public string MetodoPago {get; set;} = "";
-    public string Estado {get; set;} = "Pendiente";
+    public string Estado {get; set;} = EstadosPedido.Pendiente;
     public List<DetallePedido> Detalles {get; set;} = new();
 }

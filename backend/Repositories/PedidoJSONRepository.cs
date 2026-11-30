@@ -1,5 +1,6 @@
 using E_Commerce_Full_Stack_main.Models;
 using System.Text.Json;
+using E_Commerce_Full_Stack_main.Constantes;
 
 namespace E_Commerce_Full_Stack_main.Repositories;
 
@@ -75,7 +76,7 @@ public class PedidoJSONRepository : IPedidoRepository
 
         if (string.IsNullOrWhiteSpace(nuevo.Estado))
         {
-            nuevo.Estado = "Pendiente";
+            nuevo.Estado = EstadosPedido.Pendiente;
         }
 
         for (int i = 0; i < nuevo.Detalles.Count; i++)

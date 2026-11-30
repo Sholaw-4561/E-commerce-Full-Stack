@@ -1,5 +1,7 @@
 using E_Commerce_Full_Stack_main.Models;
 using E_Commerce_Full_Stack_main.Repositories;
+using E_Commerce_Full_Stack_main.Exceptions;
+using E_Commerce_Full_Stack_main.Constantes;
 
 namespace E_Commerce_Full_Stack_main.Services;
 
@@ -30,32 +32,37 @@ public class PedidoService : IPedidoService
     public List<Pedido> ObtenerPorUsuarioId(int usuarioId)
     {
         if (usuarioId <= 0)
-            throw new ArgumentException("El usuario es obligatorio");
+            throw new ValidacionException("El usuario es obligatorio");
 
         return _pedidoRepository.ObtenerPorUsuarioId(usuarioId);
     }
 
-    public Pedido? ObtenerPorId(int id)
+    public Pedido? ObtenerPorId(int id, int? usuarioId = null)
     {
-        return _pedidoRepository.ObtenerPorId(id);
+        var pedido = _pedidoRepository.ObtenerPorId(id);
+        if (pedido == null)
+            throw new NoEncontradoException("El pedido no existe");
+        if (usuarioId.HasValue && pedido.UsuarioId != usuarioId.Value)
+            throw new NoEncontradoException("El pedido no existe");
+        return pedido;
     }
 
     public Pedido CrearDesdeCarrito(int usuarioId, int direccionId, string metodoPago)
     {
         if (usuarioId <= 0)
-            throw new ArgumentException("El usuario es obligatorio");
+            throw new ValidacionException("El usuario es obligatorio");
         if (direccionId <= 0)
-            throw new ArgumentException("La direccion es obligatoria");
-        if (string.IsNullOrWhiteSpace(metodoPago))
-            throw new ArgumentException("El metodo de pago es obligatorio");
+            throw new ValidacionException("La direccion es obligatoria");
+        if (metodoPago is not ("Tarjeta" or "Transferencia" or "ContraEntrega"))
+            throw new ValidacionException("El método de pago no es válido");
 
         var direccion = _direccionRepository.ObtenerPorId(direccionId);
         if (direccion == null || direccion.UsuarioId != usuarioId)
-            throw new ArgumentException("La direccion seleccionada no es valida para este usuario");
+            throw new NoEncontradoException("La direccion seleccionada no existe");
 
         var carrito = _carritoRepository.ObtenerPorUsuarioId(usuarioId);
         if (carrito.Detalles.Count == 0)
-            throw new ArgumentException("El carrito esta vacio");
+            throw new ValidacionException("El carrito esta vacio");
 
         var detallesPedido = new List<DetallePedido>();
         decimal subtotal = 0;
@@ -64,9 +71,9 @@ public class PedidoService : IPedidoService
         {
             var producto = _productoRepository.ObtenerPorId(item.ProductoId);
             if (producto == null)
-                throw new ArgumentException($"El producto con id {item.ProductoId} no existe");
+                throw new ValidacionException($"El producto con id {item.ProductoId} no existe");
             if (!producto.Activo || producto.Stock < item.Cantidad)
-                throw new ArgumentException($"Stock insuficiente o producto inactivo: {producto.Nombre}");
+                throw new ValidacionException($"Stock insuficiente o producto inactivo: {producto.Nombre}");
 
             decimal precioUnitario = (decimal)producto.Precio;
             decimal subtotalDetalle = precioUnitario * item.Cantidad;
@@ -79,16 +86,22 @@ public class PedidoService : IPedidoService
                 PrecioUnitario = precioUnitario,
                 Subtotal = subtotalDetalle
             });
-
-            producto.Stock -= item.Cantidad;
-            _productoRepository.Actualizar(producto.Id, producto);
         }
 
         decimal costoEnvio = subtotal < 999m ? 99m : 0m;
         decimal total = subtotal + costoEnvio;
 
+        string folio;
+        do
+        {
+            string aleatorio = Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
+            folio = $"PED-{DateTime.Now:yyyyMMdd}-{aleatorio}";
+        }
+        while (_pedidoRepository.ObtenerTodos().Any(p => p.Folio == folio));
+
         var nuevoPedido = new Pedido
         {
+            Folio = folio,
             UsuarioId = usuarioId,
             DireccionId = direccionId,
             Fecha = DateTime.Now,
@@ -96,11 +109,19 @@ public class PedidoService : IPedidoService
             CostoEnvio = costoEnvio,
             Total = total,
             MetodoPago = metodoPago,
-            Estado = "Pendiente",
+            Estado = EstadosPedido.Pendiente,
             Detalles = detallesPedido
         };
 
+        // TODO Fase 7: sustituir estas escrituras por una transacción de base de datos.
         var pedidoCreado = _pedidoRepository.Agregar(nuevoPedido);
+
+        foreach (var item in carrito.Detalles)
+        {
+            var producto = _productoRepository.ObtenerPorId(item.ProductoId)!;
+            producto.Stock -= item.Cantidad;
+            _productoRepository.Actualizar(producto.Id, producto);
+        }
         _carritoRepository.VaciarCarrito(usuarioId);
 
         return pedidoCreado;
@@ -110,29 +131,40 @@ public class PedidoService : IPedidoService
     {
         var pedido = _pedidoRepository.ObtenerPorId(pedidoId);
         if (pedido == null || pedido.UsuarioId != usuarioId)
-            return false;
+            throw new NoEncontradoException("El pedido no existe");
 
-        if (!pedido.Estado.Equals("Pendiente", StringComparison.OrdinalIgnoreCase))
-            throw new ArgumentException("Solo se pueden cancelar pedidos en estado Pendiente");
+        if (!pedido.Estado.Equals(EstadosPedido.Pendiente, StringComparison.OrdinalIgnoreCase))
+            throw new ConflictoException("Solo se pueden cancelar pedidos en estado Pendiente");
 
         DevolverStock(pedido);
-        return _pedidoRepository.ActualizarEstado(pedidoId, "Cancelado");
+        return _pedidoRepository.ActualizarEstado(pedidoId, EstadosPedido.Cancelado);
     }
 
     public bool ActualizarEstado(int pedidoId, string nuevoEstado)
     {
-        var estadosValidos = new[] { "Pendiente", "Pagado", "Enviado", "Entregado", "Cancelado" };
+        var estadosValidos = new[] { EstadosPedido.Pendiente, EstadosPedido.Pagado, EstadosPedido.Enviado, EstadosPedido.Entregado, EstadosPedido.Cancelado };
         if (!estadosValidos.Contains(nuevoEstado, StringComparer.OrdinalIgnoreCase))
-            throw new ArgumentException("Estado de pedido no valido");
+            throw new ValidacionException("Estado de pedido no valido");
 
         var pedido = _pedidoRepository.ObtenerPorId(pedidoId);
         if (pedido == null)
-            return false;
+            throw new NoEncontradoException("El pedido no existe");
 
-        bool yaEstabaCancelado = pedido.Estado.Equals("Cancelado", StringComparison.OrdinalIgnoreCase);
-        bool vaACancelarse = nuevoEstado.Equals("Cancelado", StringComparison.OrdinalIgnoreCase);
+        var transiciones = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
+        {
+            [EstadosPedido.Pendiente] = new[] { EstadosPedido.Pagado, EstadosPedido.Cancelado },
+            [EstadosPedido.Pagado] = new[] { EstadosPedido.Enviado, EstadosPedido.Cancelado },
+            [EstadosPedido.Enviado] = new[] { EstadosPedido.Entregado },
+            [EstadosPedido.Entregado] = Array.Empty<string>(),
+            [EstadosPedido.Cancelado] = Array.Empty<string>()
+        };
 
-        if (vaACancelarse && !yaEstabaCancelado)
+        if (!transiciones.TryGetValue(pedido.Estado, out var destinos) ||
+            !destinos.Contains(nuevoEstado, StringComparer.OrdinalIgnoreCase))
+            throw new ConflictoException($"No se puede pasar de {pedido.Estado} a {nuevoEstado}");
+
+        bool vaACancelarse = nuevoEstado.Equals(EstadosPedido.Cancelado, StringComparison.OrdinalIgnoreCase);
+        if (vaACancelarse)
         {
             DevolverStock(pedido);
         }
@@ -146,12 +178,14 @@ public class PedidoService : IPedidoService
         int totalPedidos = pedidos.Count;
 
         decimal ventasTotales = pedidos
-            .Where(p => !p.Estado.Equals("Cancelado", StringComparison.OrdinalIgnoreCase))
+            .Where(p => p.Estado.Equals(EstadosPedido.Pagado, StringComparison.OrdinalIgnoreCase)
+                || p.Estado.Equals(EstadosPedido.Enviado, StringComparison.OrdinalIgnoreCase)
+                || p.Estado.Equals(EstadosPedido.Entregado, StringComparison.OrdinalIgnoreCase))
             .Sum(p => p.Total);
 
         var productosStockBajo = _productoRepository
             .ObtenerTodos()
-            .Where(p => p.Stock <= 5)
+            .Where(p => p.Activo && p.Stock <= 5)
             .ToList();
 
         return (totalPedidos, ventasTotales, productosStockBajo);

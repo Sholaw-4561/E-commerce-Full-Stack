@@ -82,7 +82,7 @@ public class CategoriaJSONRepository : ICategoriaRepository
             return false;
         }
 
-        datos.Remove(existente);
+        existente.Activa = false;
         Guardar(datos);
         return true;
     }

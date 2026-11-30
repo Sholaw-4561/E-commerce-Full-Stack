@@ -68,3 +68,9 @@ C:\Users\KingN\OneDrive\Escritorio\DSW\Proyecto_Final\E-commerce-Full-Stack\back
 C:\Users\KingN\OneDrive\Escritorio\DSW\Proyecto_Final\E-commerce-Full-Stack\backend\obj\Debug\net10.0\backend.pdb
 C:\Users\KingN\OneDrive\Escritorio\DSW\Proyecto_Final\E-commerce-Full-Stack\backend\obj\Debug\net10.0\backend.genruntimeconfig.cache
 C:\Users\KingN\OneDrive\Escritorio\DSW\Proyecto_Final\E-commerce-Full-Stack\backend\obj\Debug\net10.0\ref\backend.dll
+C:\Users\KingN\OneDrive\Escritorio\DSW\Proyecto_Final\E-commerce-Full-Stack\backend\bin\Debug\net10.0\Data\carritos.json
+C:\Users\KingN\OneDrive\Escritorio\DSW\Proyecto_Final\E-commerce-Full-Stack\backend\bin\Debug\net10.0\Data\categorias.json
+C:\Users\KingN\OneDrive\Escritorio\DSW\Proyecto_Final\E-commerce-Full-Stack\backend\bin\Debug\net10.0\Data\direcciones.json
+C:\Users\KingN\OneDrive\Escritorio\DSW\Proyecto_Final\E-commerce-Full-Stack\backend\bin\Debug\net10.0\Data\pedidos.json
+C:\Users\KingN\OneDrive\Escritorio\DSW\Proyecto_Final\E-commerce-Full-Stack\backend\bin\Debug\net10.0\Data\productos.json
+C:\Users\KingN\OneDrive\Escritorio\DSW\Proyecto_Final\E-commerce-Full-Stack\backend\bin\Debug\net10.0\Data\usuarios.json
