@@ -42,11 +42,19 @@ var jwtOptions = builder.Configuration.GetSection("Jwt").Get<JwtOptions>()
     ?? throw new InvalidOperationException("Falta la configuración Jwt");
 if (string.IsNullOrWhiteSpace(jwtOptions.Issuer) ||
     string.IsNullOrWhiteSpace(jwtOptions.Audience) ||
-    string.IsNullOrWhiteSpace(jwtOptions.SigningKey) ||
-    Encoding.UTF8.GetByteCount(jwtOptions.SigningKey) < 32 ||
     jwtOptions.AccessTokenMinutes is < 1 or > 1440)
 {
-    throw new InvalidOperationException("La configuración Jwt no es válida");
+    throw new InvalidOperationException(
+        "Jwt:Issuer, Jwt:Audience y Jwt:AccessTokenMinutes deben tener valores válidos");
+}
+if (string.IsNullOrWhiteSpace(jwtOptions.SigningKey))
+{
+    throw new InvalidOperationException(
+        "Falta Jwt:SigningKey en User Secrets o variables de entorno");
+}
+if (Encoding.UTF8.GetByteCount(jwtOptions.SigningKey) < 32)
+{
+    throw new InvalidOperationException("Jwt:SigningKey debe tener al menos 32 bytes");
 }
 
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection("Jwt"));

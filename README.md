@@ -63,6 +63,10 @@ El administrador inicial se crea solo cuando se configuran conjuntamente
 aplica migraciones automáticamente; la base de datos debe estar migrada antes
 de iniciar el backend.
 
+Las herramientas `dotnet ef` usan una fábrica de diseño que carga la conexión
+SQL sin arrancar la API ni requerir configuración JWT. Para iniciar la API sí
+debe estar configurada la clave JWT.
+
 ## Verificación
 
 ```powershell
