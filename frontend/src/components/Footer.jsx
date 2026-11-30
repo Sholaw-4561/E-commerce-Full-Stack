@@ -1,6 +1,6 @@
-function Footer({ nombreTienda }) {
-  const anioActual = new Date().getFullYear()
+const anioActual = new Date().getFullYear()
 
+function Footer({ nombreTienda }) {
   return (
     <footer id="contacto" className="pie-pagina">
       <p>{anioActual} {nombreTienda}</p>

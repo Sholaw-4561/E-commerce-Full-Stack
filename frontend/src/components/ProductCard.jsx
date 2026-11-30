@@ -1,48 +1,52 @@
-function Productcard({imagen, icono, id, nombre, categoria, precio, stock, cantidadEnCarrito = 0, onAgregar,})
-{
-  const stockDisponible = stock == null ? null : Math.max(stock - cantidadEnCarrito, 0)
-  const disponible = stockDisponible == null || stockDisponible > 0
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useAuth } from '../context/authContext.js'
+
+const formatoMoneda = new Intl.NumberFormat('es-MX', {
+  style: 'currency',
+  currency: 'MXN',
+})
+
+function ProductCard({ producto, categoria, onAgregar }) {
+  const { usuario } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const agotado = producto.stock <= 0
 
   const handleAgregar = () => {
-    if (onAgregar && disponible) {
-      onAgregar(id, stock)
+    if (!usuario) {
+      navigate('/login', { state: { from: location } })
+      return
     }
+    onAgregar(producto.id)
   }
 
   return (
     <article className="producto">
-      {imagen
-        ? (
-            <div className="producto-imagen">
-              <img src={imagen} alt={nombre} />
-            </div>
-          )
-          : <div className="producto-icono" aria-hidden="true">{icono}</div>}
-      <p className="producto-categoria">{categoria}</p>
-      <h3>{nombre}</h3>
-
-      <p className={`producto-stock ${disponible ? 'disponible' : 'agotado'}`}>
-        {stockDisponible == null
-          ? 'Disponible'
-          : disponible
-            ? `Stock disponible: ${stockDisponible}`
-            : 'Agotado'}
+      <Link className="producto-enlace" to={`/producto/${producto.id}`}>
+        <div className="producto-imagen">
+          {producto.imagenUrl
+            ? <img src={producto.imagenUrl} alt={producto.nombre} loading="lazy" />
+            : <span aria-hidden="true">📦</span>}
+        </div>
+        {categoria && <p className="producto-categoria">{categoria}</p>}
+        <h3>{producto.nombre}</h3>
+      </Link>
+      <p className={`producto-stock ${agotado ? 'agotado' : 'disponible'}`}>
+        {agotado ? 'Agotado' : `Stock disponible: ${producto.stock}`}
       </p>
-
       <div className="producto-footer">
-        <span>{precio}</span>
+        <span>{formatoMoneda.format(producto.precio)}</span>
         <button
           type="button"
           onClick={handleAgregar}
-          disabled={!disponible}
+          disabled={agotado}
           className="producto-agregar"
-          aria-label={`Añadir ${nombre} al carrito`}
         >
-          {disponible ? '🛒 Añadir al carrito' : 'Agotado'}
+          {usuario ? 'Agregar al carrito' : 'Inicia sesión para comprar'}
         </button>
       </div>
     </article>
   )
 }
 
-export default Productcard
+export default ProductCard

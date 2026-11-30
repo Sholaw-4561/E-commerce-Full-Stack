@@ -1,277 +1,162 @@
+import { Link, useNavigate } from 'react-router-dom'
 import { useState } from 'react'
+import Cargando from '../components/Cargando.jsx'
+import MensajeError from '../components/MensajeError.jsx'
+import SinDatos from '../components/SinDatos.jsx'
+import { useCarrito } from '../context/carritoContext.js'
+import formatoMoneda from '../utils/formatoMoneda.js'
 
-const ENVIO_GRATIS_MINIMO = 999
-const COSTO_ENVIO_ESTANDAR = 149
+function mostrarImporte(value) {
+  return value === null ? '—' : formatoMoneda.format(value)
+}
 
-function CarritoView({
-  carrito,
-  productos,
-  usuarioActivo,
-  direccion,
-  formatoMoneda,
-  onCambiarCantidad,
-  onEliminarProducto,
-  onToggleSeleccion,
-  onToggleTodos,
-  onVaciarCarrito,
-  onVolverTienda,
-}) {
-  const [mensajeDemo, setMensajeDemo] = useState('')
+function CarritoView() {
+  const navigate = useNavigate()
+  const [operacionActiva, setOperacionActiva] = useState('')
+  const {
+    items,
+    subtotal,
+    costoEnvio,
+    total,
+    cargando,
+    error,
+    cargarCarrito,
+    cambiarCantidad,
+    eliminar,
+  } = useCarrito()
 
-  const itemsDetallados = carrito
-    .map((detalle) => {
-      const producto = productos.find((p) => p.id === detalle.productoId)
-      if (!producto) return null
-      return {
-        ...detalle,
-        producto,
-        subtotal: producto.precio * detalle.cantidad,
-      }
-    })
-    .filter(Boolean)
-
-  const todosSeleccionados =
-    itemsDetallados.length > 0 && itemsDetallados.every((item) => item.seleccionado)
-
-  const itemsSeleccionados = itemsDetallados.filter((item) => item.seleccionado)
-
-  const cantidadSeleccionada = itemsSeleccionados.reduce(
-    (acc, item) => acc + item.cantidad,
-    0,
-  )
-
-  const subtotalProductos = itemsSeleccionados.reduce(
-    (acc, item) => acc + item.subtotal,
-    0,
-  )
-
-  const envioGratis =
-    subtotalProductos === 0 || subtotalProductos >= ENVIO_GRATIS_MINIMO
-  const costoEnvio = envioGratis ? 0 : COSTO_ENVIO_ESTANDAR
-  const totalFinal = Math.max(subtotalProductos + costoEnvio, 0)
-
-  const progresoEnvio = Math.min(
-    (subtotalProductos / ENVIO_GRATIS_MINIMO) * 100,
-    100,
-  )
-  const faltanteEnvioGratis = Math.max(ENVIO_GRATIS_MINIMO - subtotalProductos, 0)
-
-  const handleContinuarCompra = () => {
-    if (cantidadSeleccionada === 0) return
-    if (!usuarioActivo) {
-      setMensajeDemo(
-        'Inicia sesión en la sección Cuenta para poder asignar tu dirección de envío.',
-      )
-      return
+  const actualizarCantidad = async (item, cantidad) => {
+    setOperacionActiva(String(item.id))
+    try {
+      await cambiarCantidad(item.id, cantidad)
+    } catch {
+      // El error se muestra desde el estado del carrito compartido.
+    } finally {
+      setOperacionActiva('')
     }
-    if (!direccion) {
-      setMensajeDemo(
-        'Asigna tu dirección usando el botón "Enviar a..." en el encabezado antes de continuar.',
-      )
-      return
-    }
-    setMensajeDemo(
-      `Vista previa lista (sin backend): ${cantidadSeleccionada} producto(s) por ${formatoMoneda.format(totalFinal)} — Envío a ${direccion.calle}, ${direccion.ciudad}, CP ${direccion.codigoPostal}.`,
-    )
   }
 
-  return (
-    <section className="ml-cart-page" aria-labelledby="titulo-carrito-pagina">
-      <div className="ml-cart-topbar">
-        <button
-          type="button"
-          className="ml-back-btn"
-          onClick={onVolverTienda}
-        >
-          ← Seguir comprando
-        </button>
-      </div>
+  const eliminarItem = async (id) => {
+    setOperacionActiva(String(id))
+    try {
+      await eliminar(id)
+    } catch {
+      // El error se muestra desde el estado del carrito compartido.
+    } finally {
+      setOperacionActiva('')
+    }
+  }
 
-      {itemsDetallados.length === 0 ? (
+  const reintentarCarrito = async () => {
+    try {
+      await cargarCarrito()
+    } catch (loadError) {
+      console.error('No se pudo reintentar la carga del carrito.', loadError)
+    }
+  }
+
+  if (cargando && items.length === 0) return <Cargando mensaje="Cargando carrito..." />
+
+  return (
+    <section className="ml-cart-page">
+      <div className="ml-cart-topbar">
+        <Link className="ml-back-btn" to="/">← Seguir comprando</Link>
+      </div>
+      {error && <MensajeError mensaje={error} onReintentar={reintentarCarrito} />}
+      {error && items.length === 0 ? null : items.length === 0 ? (
         <div className="ml-cart-empty-card">
           <div className="ml-cart-empty-icon" aria-hidden="true">🛒</div>
-          <h2 id="titulo-carrito-pagina">Tu carrito está vacío</h2>
-          <p>
-            
-          </p>
-          <button
-            type="button"
-            className="ml-btn-primary"
-            onClick={onVolverTienda}
-          >
-            Descubrir productos
-          </button>
+          <h1>Tu carrito está vacío</h1>
+          <SinDatos mensaje="Aún no agregas productos al carrito." />
+          <Link className="ml-btn-primary" to="/">Descubrir productos</Link>
         </div>
       ) : (
         <div className="ml-cart-layout">
-          {/* Columna izquierda: Lista de productos */}
-          <div className="ml-cart-items-col">
-            <div className="ml-card ml-cart-select-all">
-              <label className="ml-checkbox-label">
-                <input
-                  type="checkbox"
-                  checked={todosSeleccionados}
-                  onChange={(e) => onToggleTodos(e.target.checked)}
-                />
-                <span>Todos los productos ({itemsDetallados.length})</span>
-              </label>
-
-              <button
-                type="button"
-                className="ml-link-action"
-                onClick={onVaciarCarrito}
-              >
-                🗑️ Vaciar carrito
-              </button>
-            </div>
-
-            <div className="ml-card ml-cart-group">
-              <div className="ml-cart-group-header">
-                <h2 id="titulo-carrito-pagina">Productos</h2>
-                <span className="ml-group-address">
-                  {direccion ? `Enviar a CP ${direccion.codigoPostal}` : 'Sin dirección asignada'}
-                </span>
-              </div>
-
-              <ul className="ml-cart-list">
-                {itemsDetallados.map(({ producto, cantidad, seleccionado, subtotal }) => (
-                  <li key={producto.id} className="ml-cart-item">
-                    <div className="ml-cart-item-check">
-                      <input
-                        type="checkbox"
-                        checked={seleccionado}
-                        onChange={() => onToggleSeleccion(producto.id)}
-                        aria-label={`Seleccionar ${producto.nombre}`}
-                      />
-                    </div>
-
-                    <div className="ml-cart-item-thumb" aria-hidden="true">
-                      {producto.icono}
-                    </div>
-
-                    <div className="ml-cart-item-info">
-                      <div className="ml-cart-item-top">
-                        <div>
-                          <h3>{producto.nombre}</h3>
-                          <p className="ml-cart-item-cat">{producto.categoria}</p>
-                        </div>
+          <div className="ml-card ml-cart-group">
+            <div className="ml-cart-group-header"><h1>Carrito</h1></div>
+            <ul className="ml-cart-list">
+              {items.map((item) => (
+                <li key={item.id} className="ml-cart-item">
+                  <div className="ml-cart-item-thumb">
+                    {item.imagenUrl
+                      ? <img src={item.imagenUrl} alt="" />
+                      : <span aria-hidden="true">📦</span>}
+                  </div>
+                  <div className="ml-cart-item-info">
+                    <h2>{item.nombre}</h2>
+                    <p className="ml-unit-price">{mostrarImporte(item.precioUnitario)} c/u</p>
+                    <div className="ml-cart-item-controls">
+                      <div className="ml-qty-box" aria-label={`Cantidad de ${item.nombre}`}>
                         <button
                           type="button"
-                          className="ml-delete-btn"
-                          onClick={() => onEliminarProducto(producto.id)}
-                          aria-label={`Eliminar ${producto.nombre} del carrito`}
-                          title="Eliminar"
+                          aria-label={`Disminuir cantidad de ${item.nombre}`}
+                          disabled={cargando || Boolean(operacionActiva) || item.cantidad <= 1}
+                          onClick={() => actualizarCantidad(item, item.cantidad - 1)}
                         >
-                          Eliminar
+                          −
+                        </button>
+                        <span aria-live="polite">{item.cantidad}</span>
+                        <button
+                          type="button"
+                          aria-label={`Aumentar cantidad de ${item.nombre}`}
+                          disabled={
+                            cargando
+                            || Boolean(operacionActiva)
+                            || item.stockDisponible === null
+                            || item.cantidad >= item.stockDisponible
+                          }
+                          onClick={() => actualizarCantidad(item, item.cantidad + 1)}
+                        >
+                          +
                         </button>
                       </div>
-
-                      <div className="ml-cart-item-controls">
-                        <div className="ml-qty-box">
-                          <button
-                            type="button"
-                            onClick={() => onCambiarCantidad(producto.id, cantidad - 1)}
-                            aria-label={`Disminuir cantidad de ${producto.nombre}`}
-                          >
-                            −
-                          </button>
-                          <span aria-live="polite">{cantidad}</span>
-                          <button
-                            type="button"
-                            onClick={() => onCambiarCantidad(producto.id, cantidad + 1)}
-                            disabled={cantidad >= producto.stock}
-                            aria-label={`Aumentar cantidad de ${producto.nombre}`}
-                          >
-                            +
-                          </button>
-                        </div>
-
-                        <span className="ml-stock-hint">
-                          {producto.stock - cantidad} disponibles
-                        </span>
-                      </div>
+                      {item.stockDisponible !== null && (
+                        <span className="ml-stock-hint">Disponibles: {item.stockDisponible}</span>
+                      )}
                     </div>
-
-                    <div className="ml-cart-item-price">
-                      <span className="ml-unit-price">
-                        {formatoMoneda.format(producto.precio)} c/u
-                      </span>
-                      <strong>{formatoMoneda.format(subtotal)}</strong>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-
-              {/* Barra de progreso de envío gratis */}
-              <div className="ml-shipping-footer">
-                <div className="ml-shipping-row">
-                  <span>Envío</span>
-                  {envioGratis ? (
-                    <span className="ml-free-text">Gratis</span>
-                  ) : (
-                    <span>{formatoMoneda.format(costoEnvio)}</span>
-                  )}
-                </div>
-                <div className="ml-progress-track" aria-hidden="true">
-                  <div
-                    className="ml-progress-fill"
-                    style={{ width: `${progresoEnvio}%` }}
-                  />
-                </div>
-                <p className="ml-shipping-note">
-                  {envioGratis
-                    ? '¡Tienes envío gratis en tu compra!'
-                    : `Agrega ${formatoMoneda.format(faltanteEnvioGratis)} más para obtener envío gratis.`}
-                </p>
-              </div>
-            </div>
+                  </div>
+                  <div className="ml-cart-item-price">
+                    <strong>{mostrarImporte(item.subtotal)}</strong>
+                    <button
+                      type="button"
+                      className="ml-delete-btn"
+                      disabled={cargando || Boolean(operacionActiva)}
+                      onClick={() => eliminarItem(item.id)}
+                    >
+                      {operacionActiva === String(item.id) ? 'Procesando...' : 'Eliminar'}
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
           </div>
-
-          {/* Columna derecha: Resumen de compra */}
-          <aside className="ml-cart-summary-col" aria-label="Resumen de compra">
-            <div className="ml-card ml-summary-card">
-              <h2>Resumen de compra</h2>
-
-              <div className="ml-summary-rows">
-                <div className="ml-summary-row">
-                  <span>Productos ({cantidadSeleccionada})</span>
-                  <span>{formatoMoneda.format(subtotalProductos)}</span>
-                </div>
-
-                <div className="ml-summary-row">
-                  <span>Envío</span>
-                  <span className={envioGratis ? 'ml-free-text' : ''}>
-                    {envioGratis ? 'Gratis' : formatoMoneda.format(costoEnvio)}
-                  </span>
-                </div>
-              </div>
-
-              <div className="ml-summary-total">
-                <span>Total</span>
-                <strong>{formatoMoneda.format(totalFinal)}</strong>
-              </div>
-
-              {envioGratis && cantidadSeleccionada > 0 && (
-                <p className="ml-summary-savings">Envío gratis incluido</p>
-              )}
-
-              <button
-                type="button"
-                className="ml-btn-primary ml-btn-full"
-                disabled={cantidadSeleccionada === 0}
-                onClick={handleContinuarCompra}
-              >
-                Continuar ({cantidadSeleccionada})
-              </button>
-
-              {mensajeDemo && (
-                <p className="ml-demo-feedback" role="status">
-                  {mensajeDemo}
-                </p>
-              )}
+          <aside className="ml-card ml-summary-card">
+            <h2>Resumen de compra</h2>
+            <div className="ml-summary-rows">
+              <div className="ml-summary-row"><span>Subtotal</span><span>{mostrarImporte(subtotal)}</span></div>
+              <div className="ml-summary-row"><span>Envío</span><span>{mostrarImporte(costoEnvio)}</span></div>
             </div>
+            <p className="ml-shipping-note">Envío gratis desde $999.</p>
+            <div className="ml-summary-total"><span>Total</span><strong>{mostrarImporte(total)}</strong></div>
+            <button
+              type="button"
+              className="ml-btn-primary ml-btn-full"
+              disabled={items.length === 0 || cargando}
+              onClick={() => navigate('/checkout')}
+            >
+              Ir al checkout
+            </button>
           </aside>
         </div>
+      )}
+      {items.length === 0 && !error && (
+        <button
+          type="button"
+          className="ml-btn-primary ml-btn-full checkout-vacio"
+          disabled
+        >
+          Ir al checkout
+        </button>
       )}
     </section>
   )

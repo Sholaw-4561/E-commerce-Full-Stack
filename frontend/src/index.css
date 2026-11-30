@@ -425,6 +425,37 @@ textarea:focus-visible {
   .ml-modal-row {
     grid-template-columns: 1fr;
   }
+
+  .nav-bounds {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .nav-logo {
+    min-width: 0;
+    font-size: 0.95rem;
+  }
+
+  .nav-search {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .nav-menu {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    gap: 12px;
+  }
+
+  .nav-user-actions {
+    grid-column: 1 / -1;
+    grid-row: 4;
+    justify-content: space-between;
+  }
+
+  .nav-action-link,
+  .nav-action-button {
+    display: inline;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

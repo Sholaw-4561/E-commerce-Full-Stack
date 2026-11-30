@@ -9,19 +9,19 @@ backend/                 API .NET 10 y persistencia JSON actual
 frontend/
   public/
   src/
-    components/          Componentes reutilizables
-    pages/               Vistas completas
-    services/             Integración frontend pendiente
-    context/              Estado compartido pendiente
-    utils/                Utilidades
-    assets/               Imágenes y recursos estáticos
-    data/                 Datos de demostración
-    models/               Metadatos de entidades existentes
+    components/          Componentes reutilizables y formularios
+    context/              Sesión y carrito compartidos
+    hooks/                Hooks reutilizables
+    pages/                Catálogo y flujos del cliente
+      admin/              Panel de administración
+    services/             Cliente HTTP, servicios y adaptadores
+    utils/                Formatos y constantes del dominio
+    assets/               Recursos gráficos
     App.jsx
     main.jsx
 ```
 
-La aplicación frontend canónica vive en `frontend/`. Los datos de `frontend/src/data/products.js` son de demostración y deben retirarse al conectar el catálogo a la API.
+La aplicación frontend canónica vive en `frontend/` y consume la API mediante `VITE_API_URL`. El catálogo no usa una lista fija de productos.
 
 ## Ejecutar el backend
 
@@ -44,7 +44,7 @@ npm install
 npm run dev
 ```
 
-Vite sirve el frontend en `http://localhost:5173` por defecto. Copia `.env.example` a `.env.local` para configurar `VITE_API_URL`; la integración con la API aún está pendiente.
+Vite sirve el frontend en `http://localhost:5173` por defecto. Copia `.env.example` a `.env.local` para configurar `VITE_API_URL`. Algunos detalles del contrato de respuestas y del listado administrativo de registros inactivos están marcados con TODO en el frontend para confirmarlos con el backend.
 
 ## Verificación
 
