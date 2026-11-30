@@ -1,0 +1,9 @@
+namespace E_Commerce_Full_Stack_main.Services;
+
+public sealed class JwtOptions
+{
+    public string Issuer { get; set; } = "";
+    public string Audience { get; set; } = "";
+    public string SigningKey { get; set; } = "";
+    public int AccessTokenMinutes { get; set; } = 60;
+}

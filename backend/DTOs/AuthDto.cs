@@ -21,6 +21,17 @@ public class RegistroUsuarioDto
     public string Password { get; set; } = "";
 }
 
+public class InicioSesionDto
+{
+    [Required(ErrorMessage = "El correo electrónico es obligatorio")]
+    [EmailAddress(ErrorMessage = "El correo electrónico no tiene un formato válido")]
+    public string Email { get; set; } = "";
+
+    [Required(ErrorMessage = "La contraseña es obligatoria")]
+    [StringLength(64, MinimumLength = 8, ErrorMessage = "La contraseña debe tener entre 8 y 64 caracteres")]
+    public string Password { get; set; } = "";
+}
+
 public class ActualizarPerfilDto
 {
     [Required(ErrorMessage = "El nombre es obligatorio")]
@@ -43,4 +54,10 @@ public class UsuarioRespuestaDto
     public string Email { get; set; } = "";
     public string Telefono { get; set; } = "";
     public string Rol { get; set; } = "Cliente";
+}
+
+public class AuthRespuestaDto
+{
+    public string Token { get; set; } = "";
+    public UsuarioRespuestaDto Usuario { get; set; } = new();
 }

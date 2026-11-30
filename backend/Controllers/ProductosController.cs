@@ -3,6 +3,8 @@ using E_Commerce_Full_Stack_main.Models;
 using E_Commerce_Full_Stack_main.Services;
 using E_Commerce_Full_Stack_main.Exceptions;
 using E_Commerce_Full_Stack_main.Dtos;
+using E_Commerce_Full_Stack_main.Constantes;
+using Microsoft.AspNetCore.Authorization;
 
 namespace E_Commerce_Full_Stack_main.Controllers;
 
@@ -26,15 +28,24 @@ public class ProductosController : ControllerBase
         [FromQuery] string? buscar = null,
         [FromQuery] bool incluirInactivos = false)
     {
+        if (incluirInactivos && !User.IsInRole(Roles.Administrador))
+        {
+            return User.Identity?.IsAuthenticated == true ? Forbid() : Challenge();
+        }
+
         return Ok(await _service.ObtenerTodosAsync(categoriaId, buscar, incluirInactivos));
     }
 
-    // GET: api/productos/5
     [HttpGet("{id:int}")]
     [ProducesResponseType(typeof(ProductoRespuestaDto), 200)]
     [ProducesResponseType(404)]
     public async Task<IActionResult> ObtenerPorId(int id, [FromQuery] bool incluirInactivos = false)
     {
+        if (incluirInactivos && !User.IsInRole(Roles.Administrador))
+        {
+            return User.Identity?.IsAuthenticated == true ? Forbid() : Challenge();
+        }
+
         var producto = await _service.ObtenerPorIdAsync(id, incluirInactivos);
         if (producto == null)
         {
@@ -43,8 +54,8 @@ public class ProductosController : ControllerBase
         return Ok(producto);
     }
 
-    // POST: api/productos
     [HttpPost]
+    [Authorize(Roles = Roles.Administrador)]
     [ProducesResponseType(typeof(ProductoRespuestaDto), 201)]
     [ProducesResponseType(400)]
     public async Task<IActionResult> Agregar([FromBody] ProductoDto dto)
@@ -53,8 +64,8 @@ public class ProductosController : ControllerBase
         return CreatedAtAction(nameof(ObtenerPorId), new { id = creado.Id }, creado);
     }
 
-    // PUT: api/productos/5
     [HttpPut("{id:int}")]
+    [Authorize(Roles = Roles.Administrador)]
     [ProducesResponseType(typeof(ProductoRespuestaDto), 200)]
     [ProducesResponseType(404)]
     [ProducesResponseType(400)]
@@ -67,8 +78,8 @@ public class ProductosController : ControllerBase
         return Ok(await _service.ObtenerPorIdAsync(id, incluirInactivos: true));
     }
 
-    // DELETE: api/productos/5
     [HttpDelete("{id:int}")]
+    [Authorize(Roles = Roles.Administrador)]
     [ProducesResponseType(204)]
     [ProducesResponseType(404)]
     public async Task<IActionResult> Eliminar(int id)

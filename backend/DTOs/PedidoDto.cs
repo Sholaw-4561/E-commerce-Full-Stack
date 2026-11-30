@@ -3,7 +3,6 @@ using System.ComponentModel.DataAnnotations;
 
 public class CrearPedidoDto
 {
-    public int UsuarioId { get; set; }
     [Range(1, int.MaxValue, ErrorMessage = "La dirección es obligatoria")]
     public int DireccionId { get; set; }
     [Required(ErrorMessage = "El método de pago es obligatorio")]
