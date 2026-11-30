@@ -11,4 +11,8 @@ public class Producto
     public int CategoriaId {get; set;}
     public bool Activo {get; set;}
     public DateTime FechaAlta {get; set;}
+
+    public Categoria Categoria { get; set; } = null!;
+    public List<DetalleCarrito> DetallesCarrito { get; set; } = new();
+    public List<DetallePedido> DetallesPedido { get; set; } = new();
 }

@@ -16,4 +16,7 @@ public class Pedido
     public string MetodoPago {get; set;} = "";
     public string Estado {get; set;} = EstadosPedido.Pendiente;
     public List<DetallePedido> Detalles {get; set;} = new();
+
+    public Usuario Usuario { get; set; } = null!;
+    public Direccion Direccion { get; set; } = null!;
 }

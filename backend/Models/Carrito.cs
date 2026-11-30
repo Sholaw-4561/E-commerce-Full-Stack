@@ -5,5 +5,8 @@ public class Carrito
     public int Id {get; set;}
     public int UsuarioId {get; set;}
     public DateTime FechaActualizacion {get; set;}
-    public List<DetalleCarrito> Detalles {get; set;} = new();
+
+    public Usuario Usuario { get; set; } = null!;
+
+    public List<DetalleCarrito> Items { get; set; } = new();
 }
