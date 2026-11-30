@@ -12,6 +12,13 @@ dist
 dist-ssr
 *.local
 .env
+.env*
+*.secrets.json
+secrets.json
+secrets/
+*.pfx
+*.p12
+*.key
 bin/
 obj/
 .vs/
