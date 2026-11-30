@@ -7,6 +7,7 @@ import MensajeError from './MensajeError.jsx'
 function Layout() {
   const { error: errorCarrito, cargarCarrito } = useCarrito()
   const location = useLocation()
+  const esRutaAdmin = location.pathname.startsWith('/admin')
 
   const reintentarCarrito = async () => {
     try {
@@ -19,7 +20,7 @@ function Layout() {
   return (
     <div className="app">
       <Header />
-      {errorCarrito && !['/carrito', '/checkout'].includes(location.pathname) && (
+      {errorCarrito && !esRutaAdmin && !['/carrito', '/checkout'].includes(location.pathname) && (
         <div className="contenido-principal">
           <MensajeError mensaje={errorCarrito} onReintentar={reintentarCarrito} />
         </div>

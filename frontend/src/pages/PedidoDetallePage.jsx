@@ -4,7 +4,7 @@ import Cargando from '../components/Cargando.jsx'
 import MensajeError from '../components/MensajeError.jsx'
 import SinDatos from '../components/SinDatos.jsx'
 import { cancelarPedido, obtenerPedido } from '../services/pedidoService.js'
-import { ESTADOS_PEDIDO } from '../utils/constantes.js'
+import { CLASES_ESTADO_PEDIDO, ESTADOS_PEDIDO } from '../utils/constantes.js'
 import formatearFecha from '../utils/formatoFecha.js'
 import formatoMoneda from '../utils/formatoMoneda.js'
 
@@ -100,7 +100,9 @@ function PedidoDetallePage() {
           <section className="cliente-card">
             <div className="direccion-card-titulo">
               <h2>Productos</h2>
-              <span className="estado-badge estado-badge-pendiente">{pedido.estado || 'Estado no disponible'}</span>
+              <span className={CLASES_ESTADO_PEDIDO[pedido.estado] ?? 'estado-badge'}>
+                {pedido.estado || 'Estado no disponible'}
+              </span>
             </div>
             {pedido.detalles.length === 0 ? (
               <SinDatos mensaje="El pedido no contiene detalles disponibles." />

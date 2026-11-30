@@ -38,6 +38,28 @@ export function adaptarProducto(payload) {
   return asObject(object.producto ?? object)
 }
 
+export function adaptarProductoEntrada(producto) {
+  // TODO: confirmar con backend si fechaAlta es administrada por el servidor y no forma parte del DTO de escritura.
+  return {
+    nombre: producto.nombre,
+    descripcion: producto.descripcion || null,
+    precio: amount(producto.precio),
+    stock: Number(producto.stock),
+    imagenUrl: producto.imagenUrl || null,
+    categoriaId: producto.categoriaId,
+    activo: Boolean(producto.activo),
+  }
+}
+
+export function adaptarCategoriaEntrada(categoria) {
+  // TODO: confirmar con backend si PUT de categoría requiere el DTO completo.
+  return {
+    nombre: categoria.nombre,
+    descripcion: categoria.descripcion || null,
+    activa: Boolean(categoria.activa),
+  }
+}
+
 export function adaptarRespuestaAuth(payload) {
   // TODO: confirmar con backend los nombres definitivos de token y usuario en login/registro.
   const object = asObject(payload)
@@ -141,8 +163,23 @@ export function adaptarPedido(payload) {
   }
 }
 
+export function adaptarPedidoAdmin(payload) {
+  // TODO: confirmar con backend si el cliente viene bajo "cliente", "usuario" u otra propiedad.
+  const object = asObject(payload)
+  const pedido = asObject(object.pedido ?? object)
+  const cliente = asObject(pedido.cliente ?? pedido.usuario)
+  const nombre = [cliente.nombre, cliente.apellidos].filter(Boolean).join(' ')
+
+  return {
+    ...adaptarPedido(payload),
+    cliente: nombre || cliente.email
+      ? { nombre, email: cliente.email ?? '' }
+      : null,
+  }
+}
+
 export function adaptarResumenAdmin(payload) {
-  // TODO: confirmar con backend la forma de productosStockBajo en el resumen.
+  // TODO: confirmar con backend la forma del resumen y de productosStockBajo.
   const object = asObject(payload)
   return {
     totalPedidos: object.totalPedidos,

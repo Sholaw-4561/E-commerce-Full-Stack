@@ -1,34 +1,29 @@
 # TECH PRIME - Frontend
 
-Interfaz de tienda construida con React y Vite. Esta carpeta contiene el proyecto frontend que se ejecuta en `localhost:5173`.
+Frontend React + Vite para el e-commerce. Consume la API usando `VITE_API_URL`.
 
 ## Iniciar en desarrollo
 
+Desde la raíz del repositorio:
+
 ```powershell
-cd frontend\E-commer
+cd frontend
 npm install
 npm run dev
 ```
 
-## Contenido
+Vite inicia en `http://localhost:5173`. Configura `VITE_API_URL` en `.env.local`; el ejemplo está en `.env.example`.
 
-- Catálogo de productos de demostración en `Data/products.js`.
-- Filtro por categoría y carrito temporal en el estado de React.
-- Header existente, conservado sin cambios.
-- Campos iniciales para las entidades en `src/models/entities.js`.
+## Estructura
 
-## Entidades previstas para el backend
-
-- **Usuario:** `id`, `nombre`, `correo`, `telefono`
-- **Categoria:** `id`, `nombre`, `descripcion`
-- **Producto:** `id`, `categoriaId`, `nombre`, `descripcion`, `precio`, `stock`
-- **Direccion:** `id`, `usuarioId`, `calle`, `ciudad`, `estado`, `codigoPostal`
-- **Carrito:** `id`, `usuarioId`, `estado`, `creadoEn`
-- **DetalleCarrito:** `id`, `carritoId`, `productoId`, `cantidad`, `precioUnitario`
-- **Pedido:** `id`, `usuarioId`, `direccionId`, `fecha`, `estado`, `total`
-- **DetallePedido:** `id`, `pedidoId`, `productoId`, `cantidad`, `precioUnitario`
-
-Las entidades son una guía inicial, no implementan persistencia ni operaciones CRUD. La interfaz queda lista para conectar los servicios y endpoints cuando se agregue el backend.
+- `src/components/`: componentes reutilizables y formularios.
+- `src/context/`: sesión y carrito compartidos.
+- `src/hooks/`: carga reutilizable de direcciones.
+- `src/pages/`: catálogo, autenticación y flujos del cliente.
+- `src/pages/admin/`: resumen, productos, categorías y pedidos administrativos.
+- `src/services/`: cliente HTTP, servicios y adaptadores del contrato.
+- `src/utils/`: formato de moneda/fecha y constantes del dominio.
+- `src/assets/`: recursos gráficos.
 
 ## Validar
 
@@ -36,3 +31,5 @@ Las entidades son una guía inicial, no implementan persistencia ni operaciones 
 npm run lint
 npm run build
 ```
+
+Las rutas de administración requieren una sesión con rol `Administrador`. Las formas exactas de algunas respuestas y el soporte para incluir registros inactivos están señalados con TODO en los servicios/adaptadores hasta confirmar el contrato con el backend.

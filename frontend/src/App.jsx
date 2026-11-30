@@ -1,4 +1,5 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import AdminLayout from './components/AdminLayout.jsx'
 import Layout from './components/Layout.jsx'
 import RutaAdmin from './components/RutaAdmin.jsx'
 import RutaProtegida from './components/RutaProtegida.jsx'
@@ -16,6 +17,10 @@ import PaginaInformativa from './pages/PaginaInformativa.jsx'
 import PerfilPage from './pages/PerfilPage.jsx'
 import ProductoDetallePage from './pages/ProductoDetallePage.jsx'
 import RegistroPage from './pages/RegistroPage.jsx'
+import AdminCategoriasPage from './pages/admin/AdminCategoriasPage.jsx'
+import AdminPedidosPage from './pages/admin/AdminPedidosPage.jsx'
+import AdminProductosPage from './pages/admin/AdminProductosPage.jsx'
+import AdminResumenPage from './pages/admin/AdminResumenPage.jsx'
 import './App.css'
 
 function App() {
@@ -39,7 +44,12 @@ function App() {
                 <Route path="direcciones" element={<DireccionesPage />} />
                 <Route path="perfil" element={<PerfilPage />} />
                 <Route element={<RutaAdmin />}>
-                  <Route path="admin/*" element={<PaginaInformativa titulo="Administración" mensaje="El panel de administración se implementará en la siguiente fase." />} />
+                  <Route path="admin" element={<AdminLayout />}>
+                    <Route index element={<AdminResumenPage />} />
+                    <Route path="productos" element={<AdminProductosPage />} />
+                    <Route path="categorias" element={<AdminCategoriasPage />} />
+                    <Route path="pedidos" element={<AdminPedidosPage />} />
+                  </Route>
                 </Route>
               </Route>
 
