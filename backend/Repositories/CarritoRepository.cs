@@ -21,6 +21,23 @@ public class CarritoRepository(TiendaDbContext context) : ICarritoRepository
         };
     }
 
+    public async Task<Carrito> ObtenerParaCheckoutAsync(int usuarioId)
+    {
+        // El bloqueo dura hasta el commit y serializa dos checkouts del mismo carrito.
+        var carrito = await context.Carritos
+            .FromSqlInterpolated($"SELECT * FROM [Carritos] WITH (UPDLOCK, HOLDLOCK) WHERE [UsuarioId] = {usuarioId}")
+            .AsNoTracking()
+            .Include(item => item.Items)
+            .ThenInclude(item => item.Producto)
+            .FirstOrDefaultAsync();
+
+        return carrito ?? new Carrito
+        {
+            UsuarioId = usuarioId,
+            FechaActualizacion = DateTime.UtcNow
+        };
+    }
+
     public Task AgregarAsync(Carrito carrito)
     {
         context.Carritos.Add(carrito);

@@ -80,7 +80,7 @@ public class PedidoService : IPedidoService
                         throw new NoEncontradoException("La dirección seleccionada no existe");
                     }
 
-                    var carrito = await _carritoRepository.ObtenerPorUsuarioIdAsync(usuarioId);
+                    var carrito = await _carritoRepository.ObtenerParaCheckoutAsync(usuarioId);
                     if (carrito.Items.Count == 0)
                     {
                         throw new ValidacionException("El carrito está vacío");
@@ -90,7 +90,8 @@ public class PedidoService : IPedidoService
                     var productosParaDescontar = new List<(int ProductoId, int Cantidad, string Nombre)>();
                     decimal subtotal = 0;
 
-                    foreach (var item in carrito.Items)
+                    // Tomar los productos en el mismo orden reduce interbloqueos entre pedidos.
+                    foreach (var item in carrito.Items.OrderBy(item => item.ProductoId))
                     {
                         if (item.Cantidad <= 0)
                         {
@@ -133,6 +134,7 @@ public class PedidoService : IPedidoService
                         Detalles = detallesPedido
                     };
 
+                    // Pedido, descuentos y vaciado se confirman juntos o se revierten juntos.
                     await _pedidoRepository.AgregarAsync(pedido);
                     await _unitOfWork.GuardarCambiosAsync();
 
@@ -245,6 +247,7 @@ public class PedidoService : IPedidoService
 
     private async Task CambiarEstadoYDevolverStockAsync(Pedido pedido, string destino)
     {
+        // Solo quien cambia el estado leído puede devolver las unidades.
         int filasActualizadas = await _pedidoRepository.CambiarEstadoSiAsync(
             pedido.Id,
             pedido.Estado,
@@ -256,7 +259,7 @@ public class PedidoService : IPedidoService
 
         if (destino == EstadosPedido.Cancelado)
         {
-            foreach (var detalle in pedido.Detalles)
+            foreach (var detalle in pedido.Detalles.OrderBy(detalle => detalle.ProductoId))
             {
                 int filasProducto = await _productoRepository.AumentarStockAsync(
                     detalle.ProductoId,

@@ -67,6 +67,24 @@ Las herramientas `dotnet ef` usan una fábrica de diseño que carga la conexión
 SQL sin arrancar la API ni requerir configuración JWT. Para iniciar la API sí
 debe estar configurada la clave JWT.
 
+La migración `ConcurrenciaStock` exige que ningún producto tenga stock negativo;
+revisa y corrige esos datos antes de aplicarla. El CHECK no los corrige.
+
+Para verificar la fase 7, inicia la API contra una **base aislada de pruebas**
+ya migrada y configura `ADMIN_SEED_EMAIL` y `ADMIN_SEED_PASSWORD` con las
+credenciales del administrador de esa base. El script crea datos que permanecen
+en ella; `SqlServer` y `Database` deben identificar la misma base que usa la API.
+Requiere `sqlcmd`, autenticación integrada de Windows y la herramienta local
+`dotnet ef` restaurada:
+
+```powershell
+.\backend\pruebas\fase7.ps1 -SqlServer '.\SQLEXPRESS' -Database 'NombreBaseDePruebas' -ConfirmarBaseDePruebas
+```
+
+Las solicitudes paralelas incluyen dos checkouts del mismo carrito; se sincronizan antes de enviarse y se comprueba que
+sus intervalos HTTP se solapen; esto no garantiza que las sentencias SQL
+coincidan exactamente. En PowerShell anterior a 7 se utilizan procesos `Start-Job`.
+
 ## Verificación
 
 ```powershell
