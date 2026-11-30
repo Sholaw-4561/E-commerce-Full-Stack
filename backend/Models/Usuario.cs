@@ -13,4 +13,8 @@ public class Usuario
     public string Rol {get; set;} = "Cliente";
     public DateTime FechaRegistro {get; set;}
     public bool Activo {get; set;}
+
+    public List<Direccion> Direcciones { get; set; } = new();
+    public List<Pedido> Pedidos { get; set; } = new();
+    public Carrito? Carrito { get; set; }
 }

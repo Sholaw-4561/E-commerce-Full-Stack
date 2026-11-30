@@ -1,13 +1,17 @@
 namespace E_Commerce_Full_Stack_main.Dtos;
+using System.ComponentModel.DataAnnotations;
 
 public class CrearPedidoDto
 {
     public int UsuarioId { get; set; }
+    [Range(1, int.MaxValue, ErrorMessage = "La dirección es obligatoria")]
     public int DireccionId { get; set; }
+    [Required(ErrorMessage = "El método de pago es obligatorio")]
     public string MetodoPago { get; set; } = "";
 }
 
 public class CambiarEstadoPedidoDto
 {
-    public string NuevoEstado { get; set; } = "";
+    [Required(ErrorMessage = "El estado es obligatorio")]
+    public string Estado { get; set; } = "";
 }

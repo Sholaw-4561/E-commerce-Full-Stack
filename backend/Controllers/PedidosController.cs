@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using E_Commerce_Full_Stack_main.Dtos;
 using E_Commerce_Full_Stack_main.Models;
 using E_Commerce_Full_Stack_main.Services;
+using E_Commerce_Full_Stack_main.Exceptions;
 
 namespace E_Commerce_Full_Stack_main.Controllers;
 
@@ -16,119 +17,92 @@ public class PedidosController : ControllerBase
         _service = service;
     }
 
+    // TODO Fase 6: obtener usuarioId del claim del token en un único punto.
+    private int ObtenerUsuarioIdActual(int usuarioId)
+    {
+        if (usuarioId <= 0)
+            throw new ValidacionException("El usuario es obligatorio");
+        return usuarioId;
+    }
+
     // POST: api/pedidos
     [HttpPost("pedidos")]
-    [ProducesResponseType(typeof(Pedido), 201)]
+    [ProducesResponseType(typeof(PedidoRespuestaDto), 201)]
     [ProducesResponseType(400)]
-    public IActionResult CrearPedido([FromBody] CrearPedidoDto dto)
+    public async Task<IActionResult> CrearPedido([FromBody] CrearPedidoDto dto)
     {
-        try
-        {
-            var creado = _service.CrearDesdeCarrito(dto.UsuarioId, dto.DireccionId, dto.MetodoPago);
-            return CreatedAtAction(
-                nameof(ObtenerPorId),
-                new { id = creado.Id },
-                creado
-            );
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(new { mensaje = ex.Message });
-        }
+        var usuarioId = ObtenerUsuarioIdActual(dto.UsuarioId);
+        var creado = await _service.CrearDesdeCarritoAsync(usuarioId, dto.DireccionId, dto.MetodoPago);
+        return StatusCode(StatusCodes.Status201Created, creado);
     }
 
     // GET: api/pedidos?usuarioId=1
     [HttpGet("pedidos")]
-    [ProducesResponseType(typeof(List<Pedido>), 200)]
+    [ProducesResponseType(typeof(List<PedidoRespuestaDto>), 200)]
     [ProducesResponseType(400)]
-    public IActionResult ObtenerMisPedidos([FromQuery] int usuarioId)
+    public async Task<IActionResult> ObtenerMisPedidos([FromQuery] int usuarioId)
     {
-        try
-        {
-            return Ok(_service.ObtenerPorUsuarioId(usuarioId));
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(new { mensaje = ex.Message });
-        }
+        usuarioId = ObtenerUsuarioIdActual(usuarioId);
+        return Ok(await _service.ObtenerPorUsuarioIdAsync(usuarioId));
     }
 
     // GET: api/pedidos/5
     [HttpGet("pedidos/{id:int}")]
-    [ProducesResponseType(typeof(Pedido), 200)]
+    [ProducesResponseType(typeof(PedidoRespuestaDto), 200)]
     [ProducesResponseType(404)]
-    public IActionResult ObtenerPorId(int id)
+    public async Task<IActionResult> ObtenerPorId(int id, [FromQuery] int usuarioId)
     {
-        var pedido = _service.ObtenerPorId(id);
+        usuarioId = ObtenerUsuarioIdActual(usuarioId);
+        var pedido = await _service.ObtenerPorIdAsync(id, usuarioId);
         if (pedido == null)
         {
-            return NotFound();
+            throw new NoEncontradoException("El pedido no existe");
         }
         return Ok(pedido);
     }
 
     // PUT: api/pedidos/5/cancelar?usuarioId=1
     [HttpPut("pedidos/{id:int}/cancelar")]
-    [ProducesResponseType(204)]
+    [ProducesResponseType(typeof(PedidoRespuestaDto), 200)]
     [ProducesResponseType(404)]
     [ProducesResponseType(400)]
-    public IActionResult CancelarPedido(int id, [FromQuery] int usuarioId)
+    public async Task<IActionResult> CancelarPedido(int id, [FromQuery] int usuarioId)
     {
-        try
-        {
-            if (!_service.CancelarPedido(id, usuarioId))
-            {
-                return NotFound();
-            }
-            return NoContent();
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(new { mensaje = ex.Message });
-        }
+        usuarioId = ObtenerUsuarioIdActual(usuarioId);
+        if (!await _service.CancelarPedidoAsync(id, usuarioId))
+            throw new NoEncontradoException("El pedido no existe");
+        var pedido = await _service.ObtenerPorIdAsync(id, usuarioId);
+        return Ok(pedido);
     }
 
     // GET: api/admin/pedidos?estado=
     [HttpGet("admin/pedidos")]
-    [ProducesResponseType(typeof(List<Pedido>), 200)]
-    public IActionResult ObtenerTodosAdmin([FromQuery] string? estado = null)
+    [ProducesResponseType(typeof(List<PedidoAdminRespuestaDto>), 200)]
+    public async Task<IActionResult> ObtenerTodosAdmin([FromQuery] string? estado = null)
     {
-        return Ok(_service.ObtenerTodos(estado));
+        return Ok(await _service.ObtenerTodosAsync(estado));
     }
 
     // PUT: api/admin/pedidos/5/estado
     [HttpPut("admin/pedidos/{id:int}/estado")]
-    [ProducesResponseType(204)]
+    [ProducesResponseType(typeof(PedidoRespuestaDto), 200)]
     [ProducesResponseType(404)]
     [ProducesResponseType(400)]
-    public IActionResult CambiarEstadoAdmin(int id, [FromBody] CambiarEstadoPedidoDto dto)
+    public async Task<IActionResult> CambiarEstadoAdmin(int id, [FromBody] CambiarEstadoPedidoDto dto)
     {
-        try
+        if (!await _service.ActualizarEstadoAsync(id, dto.Estado))
         {
-            if (!_service.ActualizarEstado(id, dto.NuevoEstado))
-            {
-                return NotFound();
-            }
-            return NoContent();
+            throw new NoEncontradoException("El pedido no existe");
         }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(new { mensaje = ex.Message });
-        }
+        var pedido = await _service.ObtenerPorIdAsync(id);
+        return Ok(pedido);
     }
 
     // GET: api/admin/resumen
     [HttpGet("admin/resumen")]
     [ProducesResponseType(200)]
-    public IActionResult ObtenerResumenAdmin()
+    public async Task<IActionResult> ObtenerResumenAdmin()
     {
-        var resumen = _service.ObtenerResumenAdmin();
-
-        return Ok(new
-        {
-            totalPedidos = resumen.TotalPedidos,
-            ventasTotales = resumen.VentasTotales,
-            productosStockBajo = resumen.ProductosStockBajo
-        });
+        return Ok(await _service.ObtenerResumenAdminAsync());
     }
 }

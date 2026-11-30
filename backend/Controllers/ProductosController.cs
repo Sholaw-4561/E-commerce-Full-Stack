@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
 using E_Commerce_Full_Stack_main.Models;
 using E_Commerce_Full_Stack_main.Services;
+using E_Commerce_Full_Stack_main.Exceptions;
+using E_Commerce_Full_Stack_main.Dtos;
 
 namespace E_Commerce_Full_Stack_main.Controllers;
 
@@ -15,82 +17,65 @@ public class ProductosController : ControllerBase
         _service = service;
     }
 
-    // GET: api/productos?categoriaId=&buscar=&soloActivos=
+    // GET: api/productos?categoriaId=&buscar=&incluirInactivos=
     [HttpGet]
-    [ProducesResponseType(typeof(List<Producto>), 200)]
-    public IActionResult ObtenerTodos(
+    [ProducesResponseType(typeof(List<ProductoRespuestaDto>), 200)]
+    // TODO Fase 6: incluirInactivos solo podrá usarlo un Administrador.
+    public async Task<IActionResult> ObtenerTodos(
         [FromQuery] int? categoriaId = null,
         [FromQuery] string? buscar = null,
-        [FromQuery] bool soloActivos = false)
+        [FromQuery] bool incluirInactivos = false)
     {
-        return Ok(_service.ObtenerTodos(categoriaId, buscar, soloActivos));
+        return Ok(await _service.ObtenerTodosAsync(categoriaId, buscar, incluirInactivos));
     }
 
     // GET: api/productos/5
     [HttpGet("{id:int}")]
-    [ProducesResponseType(typeof(Producto), 200)]
+    [ProducesResponseType(typeof(ProductoRespuestaDto), 200)]
     [ProducesResponseType(404)]
-    public IActionResult ObtenerPorId(int id)
+    public async Task<IActionResult> ObtenerPorId(int id, [FromQuery] bool incluirInactivos = false)
     {
-        var producto = _service.ObtenerPorId(id);
+        var producto = await _service.ObtenerPorIdAsync(id, incluirInactivos);
         if (producto == null)
         {
-            return NotFound();
+            throw new NoEncontradoException("El producto no existe");
         }
         return Ok(producto);
     }
 
     // POST: api/productos
     [HttpPost]
-    [ProducesResponseType(typeof(Producto), 201)]
+    [ProducesResponseType(typeof(ProductoRespuestaDto), 201)]
     [ProducesResponseType(400)]
-    public IActionResult Agregar([FromBody] Producto producto)
+    public async Task<IActionResult> Agregar([FromBody] ProductoDto dto)
     {
-        try
-        {
-            var creado = _service.Agregar(producto);
-            return CreatedAtAction(
-                nameof(ObtenerPorId),
-                new { id = creado.Id },
-                creado
-            );
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(new { mensaje = ex.Message });
-        }
+        var creado = await _service.AgregarAsync(dto);
+        return CreatedAtAction(nameof(ObtenerPorId), new { id = creado.Id }, creado);
     }
 
     // PUT: api/productos/5
     [HttpPut("{id:int}")]
-    [ProducesResponseType(204)]
+    [ProducesResponseType(typeof(ProductoRespuestaDto), 200)]
     [ProducesResponseType(404)]
     [ProducesResponseType(400)]
-    public IActionResult Actualizar(int id, [FromBody] Producto producto)
+    public async Task<IActionResult> Actualizar(int id, [FromBody] ProductoDto dto)
     {
-        try
+        if (!await _service.ActualizarAsync(id, dto))
         {
-            if (!_service.Actualizar(id, producto))
-            {
-                return NotFound();
-            }
-            return NoContent();
+            throw new NoEncontradoException("El producto no existe");
         }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(new { mensaje = ex.Message });
-        }
+        return Ok(await _service.ObtenerPorIdAsync(id, incluirInactivos: true));
     }
 
     // DELETE: api/productos/5
     [HttpDelete("{id:int}")]
     [ProducesResponseType(204)]
     [ProducesResponseType(404)]
-    public IActionResult Eliminar(int id)
+    public async Task<IActionResult> Eliminar(int id)
     {
-        if (!_service.Eliminar(id))
+        if (!await _service.EliminarAsync(id))
         {
-            return NotFound();
+            throw new NoEncontradoException("El producto no existe");
         }
         return NoContent();
     }

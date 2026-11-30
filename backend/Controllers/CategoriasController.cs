@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
 using E_Commerce_Full_Stack_main.Models;
 using E_Commerce_Full_Stack_main.Services;
+using E_Commerce_Full_Stack_main.Exceptions;
+using E_Commerce_Full_Stack_main.Dtos;
 
 namespace E_Commerce_Full_Stack_main.Controllers;
 
@@ -15,79 +17,62 @@ public class CategoriasController : ControllerBase
         _service = service;
     }
 
-    // GET: api/categorias?soloActivas=
+    // GET: api/categorias?incluirInactivas=
     [HttpGet]
-    [ProducesResponseType(typeof(List<Categoria>), 200)]
-    public IActionResult ObtenerTodas([FromQuery] bool soloActivas = false)
+    [ProducesResponseType(typeof(List<CategoriaRespuestaDto>), 200)]
+    // TODO Fase 6: incluirInactivas solo podrá usarlo un Administrador.
+    public async Task<IActionResult> ObtenerTodas([FromQuery] bool incluirInactivas = false)
     {
-        return Ok(_service.ObtenerTodas(soloActivas));
+        return Ok(await _service.ObtenerTodasAsync(incluirInactivas));
     }
 
     // GET: api/categorias/5
     [HttpGet("{id:int}")]
-    [ProducesResponseType(typeof(Categoria), 200)]
+    [ProducesResponseType(typeof(CategoriaRespuestaDto), 200)]
     [ProducesResponseType(404)]
-    public IActionResult ObtenerPorId(int id)
+    public async Task<IActionResult> ObtenerPorId(int id)
     {
-        var categoria = _service.ObtenerPorId(id);
+        var categoria = await _service.ObtenerPorIdAsync(id);
         if (categoria == null)
         {
-            return NotFound();
+            throw new NoEncontradoException("La categoría no existe");
         }
         return Ok(categoria);
     }
 
     // POST: api/categorias
     [HttpPost]
-    [ProducesResponseType(typeof(Categoria), 201)]
+    [ProducesResponseType(typeof(CategoriaRespuestaDto), 201)]
     [ProducesResponseType(400)]
-    public IActionResult Agregar([FromBody] Categoria categoria)
+    public async Task<IActionResult> Agregar([FromBody] CategoriaDto dto)
     {
-        try
-        {
-            var creada = _service.Agregar(categoria);
-            return CreatedAtAction(
-                nameof(ObtenerPorId),
-                new { id = creada.Id },
-                creada
-            );
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(new { mensaje = ex.Message });
-        }
+        var creada = await _service.AgregarAsync(dto);
+        return CreatedAtAction(nameof(ObtenerPorId), new { id = creada.Id }, creada);
     }
 
     // PUT: api/categorias/5
     [HttpPut("{id:int}")]
-    [ProducesResponseType(204)]
+    [ProducesResponseType(typeof(CategoriaRespuestaDto), 200)]
     [ProducesResponseType(404)]
     [ProducesResponseType(400)]
-    public IActionResult Actualizar(int id, [FromBody] Categoria categoria)
+    public async Task<IActionResult> Actualizar(int id, [FromBody] CategoriaDto dto)
     {
-        try
+        if (!await _service.ActualizarAsync(id, dto))
         {
-            if (!_service.Actualizar(id, categoria))
-            {
-                return NotFound();
-            }
-            return NoContent();
+            throw new NoEncontradoException("La categoría no existe");
         }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(new { mensaje = ex.Message });
-        }
+        return Ok(await _service.ObtenerPorIdAsync(id));
     }
 
     // DELETE: api/categorias/5
     [HttpDelete("{id:int}")]
     [ProducesResponseType(204)]
     [ProducesResponseType(404)]
-    public IActionResult Eliminar(int id)
+    public async Task<IActionResult> Eliminar(int id)
     {
-        if (!_service.Eliminar(id))
+        if (!await _service.EliminarAsync(id))
         {
-            return NotFound();
+            throw new NoEncontradoException("La categoría no existe");
         }
         return NoContent();
     }
